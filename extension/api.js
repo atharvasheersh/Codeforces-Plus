@@ -79,7 +79,9 @@ export async function loadProfile(handle) {
     handle: user.handle,
     rating: user.rating ?? null,
     rank: user.rank || "Unrated",
-    solved: [...solved.values()],
+    solved: [...solved.values()].sort(
+      (a, b) => (b.solvedAt ?? 0) - (a.solvedAt ?? 0),
+    ),
     attempted: [...attempted.values()],
     updated: Date.now(),
   };
