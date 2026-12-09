@@ -13,7 +13,7 @@ A Chrome extension for choosing your next Codeforces problem and tracking practi
 
 ## Practice
 
-- **Next suggested problem** targets one rating step above the median of your latest 25 solved problems with available ratings. It falls back to your current rating, then the median rating of recently saved problems, and starts a new user at 800. It groups the tags of recent solves and saves by Jaccard similarity and favors matching problems near the target.
+- **Next suggested problem** uses your latest 20 unique solves or all unique solves from the past 30 days, whichever includes more. It takes a weighted median of available ratings, with weights halving every 20 positions from newest to oldest, then targets one rating step higher. Recency uses the first accepted submission for each problem. Sync your profile again after upgrading from 1.0.0 to populate solve dates. Without eligible solve ratings, the picker falls back to your current rating, then the median of recently saved problem ratings, and starts a new user at 800. It groups the tags of recent solves and saves by Jaccard similarity and favors matching problems near the target.
 - **Pick by rating** chooses exclusively from the selected 800–2200 level in 100-point steps. Both modes exclude synced solves and your library. The picker rotates recent recommendations and reports when an exact level has no eligible problems.
 - **Library** supports saving from suggestions, Codeforces problem pages and problem tables. Track problems as queued, practicing or reviewed. Synced accepted submissions take precedence. The library maintains a local CSV inside the extension. **Export CSV** downloads a copy you can open in a spreadsheet.
 - **Progress** displays the current rating, unique solved problems by difficulty, a tag distribution, and attempted problems with no accepted submission. A multi-tag problem contributes once to each of its tags. Sync again after practicing. The extension reads all available submission pages before replacing a profile.
@@ -36,6 +36,6 @@ python scripts/package.py
 
 The smoke test launches a temporary Chromium profile. Set `CHROMIUM_PATH` to use an existing Chromium executable, `EXTENSION_DIR` to test an extracted ZIP, or `LIVE_CF=1` to include a live Codeforces profile and schedule check. Browser tests use isolated fixtures for repeatable contest results. To regenerate the startup catalog, run `python scripts/snapshot.py`.
 
-The deployment archive is `dist/codeforces-plus-1.0.0.zip`. Upload that ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
+The deployment archive is `dist/codeforces-plus-1.0.1.zip`. Upload that ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
 
 Independent project. Codeforces supplies the public problem and contest data. [Codeforces API](https://codeforces.com/apiHelp)

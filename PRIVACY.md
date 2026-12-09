@@ -1,6 +1,6 @@
 # Codeforces Plus privacy policy
 
-Codeforces Plus keeps your practice library, selected public handle, accepted and attempted problem summaries, and contest reminders in the local Chrome profile. It also stores catalog and schedule caches, a short list of recent recommendations, and a CSV copy of the library in the extension's private local storage. Exporting the CSV creates a file at the download location you choose in Chrome.
+Codeforces Plus keeps your practice library, selected public handle, accepted and attempted problem summaries, first accepted submission times, and contest reminders in the local Chrome profile. It also stores catalog and schedule caches, a short list of recent recommendations, and a CSV copy of the library in the extension's private local storage. Exporting the CSV creates a file at the download location you choose in Chrome.
 
 The extension contacts Codeforces directly over HTTPS to fetch public problems, profiles, submissions, contests, standings, and ratings. Profile sync sends the public handle you enter. Rating predictions may also request the public handles of participants in the selected contest. Codeforces receives normal connection information, including your IP address. API requests omit account cookies. Codeforces Plus operates without an API key, developer-operated server, analytics, advertising, or sale of personal data.
 
