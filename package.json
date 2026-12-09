@@ -1,0 +1,23 @@
+{
+  "name": "codeforces-plus",
+  "version": "1.0.0",
+  "description": "Local-first Codeforces practice and contest companion",
+  "scripts": {
+    "test": "node --test tests/core.test.js",
+    "smoke": "node tests/browser.mjs",
+    "package": "python scripts/package.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/atharvasheersh/Codeforces-Plus.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/atharvasheersh/Codeforces-Plus/issues"
+  },
+  "homepage": "https://github.com/atharvasheersh/Codeforces-Plus#readme",
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  },
+  "private": true
+}
