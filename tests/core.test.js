@@ -66,12 +66,42 @@ test("personalized target and clusters", () => {
     2200,
   );
 });
+test("difficulty uses the larger recent window and weights newer solves", () => {
+  const now = Math.floor(Date.now() / 1000);
+  const solves = Array.from({ length: 40 }, (_, i) => ({
+    ...p(100 + i, i < 9 ? 1400 : 800),
+    solvedAt: now - i * 3600,
+  }));
+  const catalog = [p(90, 900), p(91, 1500)];
+  const target = (solved) => suggest(catalog, { solved }, [], null).target;
+  assert.equal(target(solves.slice(0, 20)), 1500);
+  assert.equal(target(solves), 900);
+  assert.equal(target(solves.map(({ solvedAt, ...problem }) => problem)), 1500);
+  assert.equal(
+    target(
+      solves.map((problem, i) => ({
+        ...problem,
+        solvedAt: i >= 20 ? problem.solvedAt - 31 * 86400 : problem.solvedAt,
+      })),
+    ),
+    1500,
+  );
+  assert.equal(target(solves.slice(20, 23)), 900);
+});
 test("submissions across pages and contests are deduplicated", () => {
   const solved = new Map(),
     attempted = new Map();
-  const sub = (problem, verdict) => ({ problem, verdict });
+  const sub = (problem, verdict, creationTimeSeconds) => ({
+    problem,
+    verdict,
+    creationTimeSeconds,
+  });
   summarize(
-    [sub(pool[0], "WRONG_ANSWER"), sub(pool[2], "OK"), sub(pool[3], "TESTING")],
+    [
+      sub(pool[0], "WRONG_ANSWER"),
+      sub(pool[2], "OK", 300),
+      sub(pool[3], "TESTING"),
+    ],
     solved,
     attempted,
   );
@@ -79,12 +109,14 @@ test("submissions across pages and contests are deduplicated", () => {
     [
       sub(pool[0], "OK"),
       sub(pool[2], "WRONG_ANSWER"),
+      sub(pool[2], "OK", 100),
       sub(pool[1], "TIME_LIMIT_EXCEEDED"),
     ],
     solved,
     attempted,
   );
   assert.equal(solved.size, 2);
+  assert.equal(solved.get(idOf(pool[2])).solvedAt, 100);
   assert.deepEqual([...attempted.keys()], [idOf(pool[1])]);
   assert.deepEqual(stats([...solved.values()]), {
     difficulties: [

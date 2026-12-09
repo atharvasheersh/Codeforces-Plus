@@ -21,7 +21,14 @@ export function summarize(submissions, solved, attempted) {
     if (!p?.contestId || !validId(idOf(p))) continue;
     const id = idOf(p);
     if (s.verdict === "OK") {
-      solved.set(id, solved.get(id) ?? compact(p));
+      const previous = solved.get(id);
+      const solvedAt = s.creationTimeSeconds;
+      if (!previous) solved.set(id, { ...compact(p), solvedAt });
+      else if (
+        Number.isFinite(solvedAt) &&
+        (!Number.isFinite(previous.solvedAt) || solvedAt < previous.solvedAt)
+      )
+        previous.solvedAt = solvedAt;
       attempted.delete(id);
     } else if (
       s.verdict &&
@@ -67,6 +74,26 @@ export function clusters(problems) {
   return groups;
 }
 
+function practiceRating(solved) {
+  const cutoff = Date.now() / 1000 - 30 * 86400;
+  const weights = new Map();
+  let total = 0;
+  // Synced solves are ordered newest first. Older profiles retain their
+  // stored order and can use the 20-solve window until the next sync.
+  for (const [position, problem] of solved.entries()) {
+    if (position >= 20 && !(problem.solvedAt >= cutoff)) break;
+    if (!Number.isFinite(problem.rating)) continue;
+    const weight = 2 ** (-position / 20);
+    weights.set(problem.rating, (weights.get(problem.rating) ?? 0) + weight);
+    total += weight;
+  }
+  let cumulative = 0;
+  for (const [rating, weight] of [...weights].sort(([a], [b]) => a - b)) {
+    cumulative += weight;
+    if (cumulative > total / 2) return rating;
+  }
+}
+
 export function suggest(
   catalog,
   profile,
@@ -78,18 +105,13 @@ export function suggest(
   if (exact != null && !ratings.includes(exact))
     throw Error("Choose a rating from 800 to 2200.");
   const solved = profile?.solved ?? [];
-  const recentRatings = solved
-    .slice(0, 25)
-    .map((p) => p.rating)
-    .filter(Number.isFinite)
-    .sort((a, b) => a - b);
   const savedRatings = saved
     .slice(0, 12)
     .map((p) => p.rating)
     .filter(Number.isFinite)
     .sort((a, b) => a - b);
   const baseline =
-    recentRatings[Math.floor(recentRatings.length / 2)] ??
+    (exact == null ? practiceRating(solved) : undefined) ??
     profile?.rating ??
     savedRatings[Math.floor(savedRatings.length / 2)] ??
     700;
