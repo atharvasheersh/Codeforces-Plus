@@ -385,7 +385,12 @@ function progress() {
   const info = el(
     "p",
     p
-      ? "Last synced " + time(p.updated)
+      ? "Last synced " +
+          time(p.updated) +
+          (p.solved.length &&
+          p.solved.every((problem) => !Number.isFinite(problem.solvedAt))
+            ? ". Sync again to include solve dates in suggestions."
+            : "")
       : "Connect a public handle to exclude solved problems and personalize suggestions.",
     "hint",
   );

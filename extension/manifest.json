@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Codeforces Plus",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Find your next Codeforces problem, save a practice queue, explore solved stats, and track contests and rating estimates.",
   "minimum_chrome_version": "120",
   "icons": {
