@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Codeforces Plus",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Find your next Codeforces problem, save a practice queue, explore solved stats, and track contests and rating estimates.",
   "minimum_chrome_version": "120",
   "icons": {
@@ -14,7 +14,6 @@
     "default_title": "Codeforces Plus",
     "default_popup": "popup.html"
   },
-  "options_page": "dashboard.html",
   "background": {
     "service_worker": "worker.js",
     "type": "module"
@@ -25,12 +24,23 @@
   "content_scripts": [
     {
       "matches": [
+        "https://codeforces.com/",
+        "https://codeforces.com/?*",
+        "https://codeforces.com/contests",
+        "https://codeforces.com/contests?*",
+        "https://codeforces.com/contests/*",
         "https://codeforces.com/problemset*",
         "https://codeforces.com/contest/*",
         "https://codeforces.com/gym/*",
         "https://codeforces.com/profile/*"
       ],
       "js": ["content.js"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["site.js", "site-style.js", "ui.js", "core.js"],
+      "matches": ["https://codeforces.com/*"]
     }
   ]
 }

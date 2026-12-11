@@ -7,7 +7,9 @@ root = Path(__file__).resolve().parents[1]
 ext = root / "extension"
 manifest = json.loads((ext / "manifest.json").read_text(encoding="utf-8"))
 files = ["manifest.json", "worker.js", "api.js", "core.js", "prediction.js",
-         "content.js", "popup.html", "dashboard.html", "app.js", "style.css",
+         "content.js", "site.js", "site-style.js", "ui.js",
+         "popup.html", "popup.js", "popup.css",
+         "notification.html", "notification.js",
          "data/problems.json", *manifest["icons"].values()]
 dest = root / "dist" / ("codeforces-plus-" + manifest["version"] + ".zip")
 dest.parent.mkdir(exist_ok=True)
