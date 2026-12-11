@@ -1,233 +1,470 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
-const root = fileURLToPath(new URL("../", import.meta.url)),
-  extension = process.env.EXTENSION_DIR || path.join(root, "extension");
-const tmp = await mkdtemp(path.join(tmpdir(), "cfplus-test-"));
-const context = await chromium.launchPersistentContext(tmp, {
-  channel: "chromium",
-  headless: true,
-  executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: [
-    "--disable-extensions-except=" + extension,
-    "--load-extension=" + extension,
-  ],
-});
+const repo = fileURLToPath(new URL("../", import.meta.url));
+const release = process.env.EXTENSION_DIR || path.join(repo, "extension");
+const previous = process.env.PREVIOUS_EXTENSION_DIR;
+const temp = await mkdtemp(path.join(tmpdir(), "cfplus-site-"));
+const install = path.join(temp, "extension");
+const start = Math.floor(Date.now() / 1000) + 7200;
+const origin = "https://codeforces.com";
 const errors = [];
-try {
-  const worker =
-    context.serviceWorkers()[0] ||
-    (await context.waitForEvent("serviceworker"));
-  const base = "chrome-extension://" + new URL(worker.url()).hostname;
-  const page = await context.newPage();
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.setDefaultTimeout(15000);
-  await page.goto(base + "/popup.html");
-  await page.getByRole("link", { name: "Open problem" }).waitFor();
-  await page.getByLabel("Problem rating", { exact: true }).selectOption("2200");
-  await page.getByRole("button", { name: "Find problem", exact: true }).click();
-  await page.getByText("Rating pick · 2200").waitFor();
-  const first = await page
-    .getByRole("link", { name: "Open problem" })
-    .getAttribute("href");
-  await page.getByRole("button", { name: "+ Save", exact: true }).click();
-  await page.getByRole("link", { name: "✓ Saved" }).waitFor();
-  await page.getByRole("button", { name: "Find problem", exact: true }).click();
-  await page.waitForFunction(
-    (url) => document.querySelector(".hero a")?.href !== url,
-    first,
+let context;
+
+function launch(profile = "profile") {
+  return chromium.launchPersistentContext(path.join(temp, profile), {
+    channel: "chromium",
+    headless: true,
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    viewport: { width: 1280, height: 800 },
+    args: [
+      "--disable-extensions-except=" + install,
+      "--load-extension=" + install,
+    ],
+  });
+}
+function worker() {
+  return context.serviceWorkers()[0] || context.waitForEvent("serviceworker");
+}
+function watch(page) {
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.text().startsWith("Codeforces Plus:"))
+      errors.push(message.text());
+  });
+  page.setDefaultTimeout(16000);
+  return page;
+}
+const problem = {
+  contestId: 4,
+  index: "A",
+  name: "Watermelon",
+  rating: 800,
+  tags: ["math", "brute force"],
+};
+const legacyProfile = {
+  handle: "sample",
+  rating: 1500,
+  rank: "specialist",
+  updated: Date.now(),
+  solved: [{ ...problem, solvedAt: Math.floor(Date.now() / 1000) - 200 }],
+  attempted: [{ ...problem, contestId: 5, name: "Test attempt" }],
+};
+const legacySaved = [
+  {
+    contestId: 580,
+    index: "C",
+    name: "Kefa and Park",
+    rating: 1500,
+    tags: ["trees"],
+    stage: "Practicing",
+  },
+];
+
+async function fixture() {
+  await (
+    await worker()
+  ).evaluate(
+    ({ problem, start }) => {
+      const original = globalThis.fetch.bind(globalThis);
+      globalThis.fetch = async (input, options) => {
+        const url = new URL(input);
+        if (url.origin !== "https://codeforces.com")
+          return original(input, options);
+        if (globalThis.networkDown) throw Error("Test offline");
+        const method = url.pathname.split("/").pop();
+        const q = url.searchParams;
+        const fail = (comment) => Response.json({ status: "FAILED", comment });
+        const endpoints = {
+          "user.info": () =>
+            q
+              .get("handles")
+              .split(";")
+              .map((handle) => ({ handle, rating: 1500, rank: "specialist" })),
+          "user.status": () => [
+            { problem, verdict: "OK", creationTimeSeconds: start - 10000 },
+            {
+              problem: { ...problem, contestId: 5, name: "Test attempt" },
+              verdict: "WRONG_ANSWER",
+            },
+          ],
+          "contest.list": () => [
+            {
+              id: 100,
+              name: "Practice calendar fixture",
+              phase: "BEFORE",
+              startTimeSeconds: start,
+              durationSeconds: 7200,
+            },
+          ],
+          "user.rating": () => [
+            {
+              contestId: 99,
+              oldRating: 1450,
+              newRating: 1500,
+              contestName: "Published round",
+              rank: 20,
+            },
+          ],
+          "contest.standings": () => ({
+            contest: {
+              id: 98,
+              name: "Live round",
+              phase: "CODING",
+              type: "CF",
+            },
+            rows: ["p1", "sample", "p2"].map((handle, index) => ({
+              rank: index + 1,
+              party: { participantType: "CONTESTANT", members: [{ handle }] },
+            })),
+          }),
+        };
+        if (method === "user.info" && q.get("handles") === "unknown")
+          return fail("Handle not found.");
+        return endpoints[method]
+          ? Response.json({ status: "OK", result: endpoints[method]() })
+          : fail("Unexpected endpoint");
+      };
+    },
+    { problem, start },
   );
-  await page.getByRole("link", { name: "Library", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: /Stage for/ })
-    .selectOption("Practicing");
-  await page.getByLabel("Filter library").selectOption("Practicing");
-  await page.getByRole("button", { name: "Remove", exact: true }).waitFor();
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export CSV" }).click();
-  assert.match(
-    await readFile(await (await download).path(), "utf8"),
-    /Practicing/,
+}
+
+const layoutCSS =
+  "body{font:14px Arial;color:#222;margin:24px}#body{max-width:1180px;margin:auto}#sidebar{float:right;width:305px;margin-left:18px}#pageContent{overflow:hidden;min-height:400px}.roundbox{border:1px solid #bfc5ce;border-radius:5px;margin-bottom:14px}.caption{color:#35558c;font:bold 15px Arial;background:#f6f7f9;padding:8px}.native-body,.native-post{padding:12px}.native-post p{max-width:580px}@media(max-width:720px){body{margin:9px}#sidebar{display:none}}";
+function documentFor(kind) {
+  const attention =
+    '<div class="roundbox" id="native-attention"><div class="caption">→ Pay attention</div><div class="native-body"><b>Before contest</b><p>Educational Codeforces Round</p><a href="/contests">Register now »</a></div></div>';
+  const sidebar =
+    '<aside id="sidebar">' +
+    (kind === "fallback" ? "" : attention) +
+    '<div class="roundbox" id="native-user"><div class="caption">→ Codeforces</div><div class="native-body">Contest announcements and rankings</div></div></aside>';
+  const home =
+    '<article class="roundbox native-post"><h1>Codeforces Round</h1><p>Welcome to the upcoming round. The contest schedule and recent announcements are available on Codeforces.</p><a href="/contests">View contest schedule</a></article>';
+  const contents = {
+    home,
+    fallback: home,
+    profile:
+      '<div class="userbox"><h1>sample</h1><p>Native profile information</p></div><div id="native-rating">Native rating graph</div>',
+    contests:
+      '<div class="contestList"><div class="datatable" id="native-schedule"><div>Current or upcoming contests</div><table><tr><td>Native round</td></tr></table></div><div id="native-past">Past contests</div></div>',
+    problem:
+      '<div class="problem-statement"><div class="header"><div class="title">A. Watermelon</div></div></div>',
+    problemset:
+      '<table class="problems"><tr><td><a href="/problemset/problem/71/A">71A</a></td><td><a href="/problemset/problem/71/A">Way Too Long Words</a></td></tr></table>',
+  };
+  return (
+    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/fixture.css"><body><div id="body"><nav><a href="/">Codeforces</a> &nbsp; <a href="/contests">Contests</a> &nbsp; <a href="/profile/sample">Profile</a></nav><hr>' +
+    sidebar +
+    '<div id="pageContent">' +
+    contents[kind] +
+    "</div></div></body></html>"
+  );
+}
+async function routeSite() {
+  await context.route("https://codeforces.com/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/fixture.css")
+      return route.fulfill({ contentType: "text/css", body: layoutCSS });
+    const kind = url.searchParams.has("noAttention")
+      ? "fallback"
+      : url.pathname === "/contests"
+        ? "contests"
+        : url.pathname.startsWith("/profile/")
+          ? "profile"
+          : url.pathname.includes("/problem/")
+            ? "problem"
+            : url.pathname === "/problemset"
+              ? "problemset"
+              : "home";
+    return route.fulfill({
+      contentType: "text/html",
+      headers: {
+        "Content-Security-Policy":
+          "default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'",
+      },
+      body: documentFor(kind),
+    });
+  });
+}
+
+try {
+  await cp(previous || release, install, { recursive: true });
+  context = await launch();
+  let background = await worker();
+  const extensionId = new URL(background.url()).hostname;
+  if (previous) {
+    assert.equal(
+      await background.evaluate(() => chrome.runtime.getManifest().version),
+      "1.0.1",
+    );
+    await background.evaluate(
+      ({ profile, saved }) => chrome.storage.local.set({ profile, saved }),
+      { profile: legacyProfile, saved: legacySaved },
+    );
+    await context.close();
+    context = null;
+    await rm(install, { recursive: true, force: true });
+    await cp(release, install, { recursive: true });
+    // Keep the database written by the old release without Chromium's
+    // registered service worker cache, which survives an unpacked restart.
+    const settings = path.join(
+      "Default",
+      "Local Extension Settings",
+      extensionId,
+    );
+    await cp(
+      path.join(temp, "profile", settings),
+      path.join(temp, "updated", settings),
+      { recursive: true },
+    );
+    context = await launch("updated");
+  }
+  const base = "chrome-extension://" + extensionId;
+  await routeSite();
+  const popup = watch(await context.newPage());
+  await popup.goto(base + "/popup.html");
+  const handle = popup.getByLabel("Codeforces handle");
+  await handle.waitFor().catch(async (error) => {
+    throw Error(
+      (await popup.locator("body").innerText()) + "\n" + errors.join("\n"),
+      { cause: error },
+    );
+  });
+  background = await worker();
+  assert.equal(new URL(background.url()).hostname, extensionId);
+  assert.equal(
+    await background.evaluate(() => chrome.runtime.getManifest().version),
+    "1.1.0",
+  );
+  await fixture();
+  if (previous) {
+    await popup.getByText("Connected as sample").waitFor();
+    const migrated = watch(await context.newPage());
+    await migrated.goto(origin + "/profile/Sample");
+    await migrated.getByText("Saved problems (1)").click();
+    await migrated.getByLabel("Stage for Kefa and Park").waitFor();
+    assert.equal(
+      await migrated.getByLabel("Stage for Kefa and Park").inputValue(),
+      "Practicing",
+    );
+    await migrated.close();
+    await popup.getByRole("button", { name: "Disconnect" }).click();
+    await popup
+      .getByRole("heading", { name: "Configure Codeforces handle" })
+      .waitFor();
+    console.log(
+      "PASS v1.0.1 storage loads in v1.1.0 with profile and practice stage",
+    );
+  }
+  await popup
+    .getByRole("heading", { name: "Configure Codeforces handle" })
+    .waitFor();
+  assert.equal(await popup.getByRole("navigation").count(), 0);
+  await handle.fill("unknown");
+  await popup.getByRole("button", { name: "Connect", exact: true }).click();
+  await popup.getByText("Handle not found.").waitFor();
+  await handle.fill("sample");
+  await popup.getByRole("button", { name: "Connect", exact: true }).click();
+  await popup.getByText("Connected as sample").waitFor();
+  await popup.getByRole("button", { name: "Resync" }).waitFor();
+  console.log("PASS account-only popup, invalid handle and first-time setup");
+
+  const home = watch(await context.newPage());
+  await home.goto(origin + "/");
+  const practice = home.locator("#cfplus-practice");
+  await practice.getByRole("heading").waitFor();
+  assert.equal(await practice.count(), 1);
+  assert.equal(
+    await practice.evaluate((host) => host.nextElementSibling.id),
+    "native-attention",
+  );
+  assert.equal(
+    await practice.evaluate(
+      (host) => host.shadowRoot.adoptedStyleSheets.length,
+    ),
+    1,
+  );
+  await practice.getByRole("button", { name: "Suggest a problem" }).click();
+  await practice.locator(".problem a").waitFor();
+  assert.ok(
+    !(await practice.locator(".problem a").getAttribute("href")).endsWith(
+      "/4/problem/A",
+    ),
+  );
+  await practice.getByLabel("Problem rating").selectOption("2200");
+  await practice.getByRole("button", { name: "Find problem" }).click();
+  await practice.getByText("2200 rating").waitFor();
+  const pick = await practice.locator(".problem a").getAttribute("href");
+  await practice.getByRole("button", { name: "+ Save", exact: true }).click();
+  await practice.getByRole("link", { name: "Saved", exact: true }).waitFor();
+  await practice.getByRole("button", { name: "Find problem" }).click();
+  await home.waitForFunction(
+    (url) =>
+      document
+        .querySelector("#cfplus-practice")
+        .shadowRoot.querySelector(".problem a").href !== url,
+    pick,
+  );
+
+  const results = path.join(repo, "test-results");
+  await mkdir(results, { recursive: true });
+  await home.screenshot({ path: path.join(results, "practice.png") });
+  await home.setViewportSize({ width: 360, height: 760 });
+  await home.waitForFunction(
+    () =>
+      document.querySelector("#pageContent").firstElementChild.id ===
+      "cfplus-practice",
+  );
+  assert.equal(
+    await home.evaluate(() => document.documentElement.scrollWidth),
+    360,
+  );
+  await home.screenshot({ path: path.join(results, "practice-narrow.png") });
+  await home.setViewportSize({ width: 1280, height: 800 });
+  await home.goto(origin + "/?noAttention=1");
+  await practice.getByRole("heading").waitFor();
+  assert.equal(
+    await practice.evaluate(
+      (host) => host.parentElement.firstElementChild === host,
+    ),
+    true,
   );
   console.log(
-    "PASS popup, exact rating, rotation, save, library stages, CSV download",
+    "PASS practice placement, responsive layout, both pickers and save",
   );
-  if (process.env.LIVE_CF === "1") {
-    await page.goto(base + "/dashboard.html#progress");
-    await page.getByLabel("Codeforces handle", { exact: true }).fill("tourist");
-    await page.getByRole("button", { name: "Connect handle" }).click();
-    await page
-      .getByText("Solved by rating", { exact: true })
-      .waitFor({ timeout: 180000 });
-    const live = await worker.evaluate(async () => {
-      const { profile } = await chrome.storage.local.get("profile");
-      return { handle: profile.handle, solved: profile.solved.length };
-    });
-    assert.ok(live.solved > 0);
-    console.log("PASS live API profile and accepted history", live);
-    await page.goto(base + "/dashboard.html#contests");
-    await page
-      .getByText("Loading public contest schedule…")
-      .waitFor({ state: "hidden" });
-    await page.getByText(/For an email reminder/).waitFor({ timeout: 45000 });
-    console.log("PASS live contest schedule");
-    await page.getByLabel("Contest ID", { exact: true }).fill("2");
-    await page.getByRole("button", { name: "Check rating" }).click();
-    await page
-      .getByText("Official rating change", { exact: true })
-      .waitFor({ timeout: 45000 });
-    console.log("PASS published Codeforces result for tourist in contest 2");
-  }
-  // Override only the worker's upstream HTTP boundary; exercise the installed
-  // manifest, storage, messaging, and DOM normally in a temporary profile.
-  await worker.evaluate(async () => {
-    await chrome.storage.local.remove(["contestCache", "profile"]);
-    const original = globalThis.fetch.bind(globalThis);
-    const problem = {
-      contestId: 4,
-      index: "A",
-      name: "Watermelon",
-      rating: 800,
-      tags: ["math", "brute force"],
-    };
-    const start = Math.floor(Date.now() / 1000) + 7200;
-    globalThis.fetch = async (input, init) => {
-      const url = new URL(input);
-      if (url.origin !== "https://codeforces.com") return original(input, init);
-      const method = url.pathname.split("/").pop(),
-        q = url.searchParams;
-      const data = {
-        "user.info": () =>
-          q
-            .get("handles")
-            .split(";")
-            .map((handle) => ({ handle, rating: 1500, rank: "specialist" })),
-        "user.status": () => [
-          { problem, verdict: "OK" },
-          {
-            problem: { ...problem, contestId: 5, name: "Test attempt" },
-            verdict: "WRONG_ANSWER",
-          },
-        ],
-        "contest.list": () => [
-          {
-            id: 100,
-            name: "Practice calendar fixture",
-            phase: "BEFORE",
-            startTimeSeconds: start,
-            durationSeconds: 7200,
-          },
-        ],
-        "user.rating": () => [
-          {
-            contestId: 99,
-            oldRating: 1450,
-            newRating: 1500,
-            contestName: "Published round",
-            rank: 20,
-          },
-        ],
-        "contest.standings": () => ({
-          contest: { id: 98, name: "Live round", phase: "CODING", type: "CF" },
-          rows: ["p1", "sample", "p2"].map((handle, i) => ({
-            rank: i + 1,
-            party: { participantType: "CONTESTANT", members: [{ handle }] },
-          })),
-        }),
-      };
-      return Response.json({ status: "OK", result: data[method]() });
-    };
-  });
-  await page.goto(base + "/dashboard.html#progress");
-  await page.getByLabel("Codeforces handle", { exact: true }).fill("sample");
-  await page.getByRole("button", { name: "Connect handle" }).click();
-  await page.getByText("Solved by rating", { exact: true }).waitFor();
-  await page.getByText("Test attempt", { exact: true }).waitFor();
-  await page.getByText("brute force", { exact: true }).waitFor();
-  await page.getByRole("link", { name: "Contests", exact: true }).click();
-  await page.getByText("Practice calendar fixture").waitFor();
+
+  const profile = watch(await context.newPage());
+  await profile.goto(origin + "/profile/sample");
+  const analytics = profile.locator("#cfplus-analytics");
+  await analytics.getByText("Solved by rating").waitFor();
+  assert.equal(
+    await analytics.evaluate((host) => host.previousElementSibling.id),
+    "native-rating",
+  );
+  await analytics.getByText("Solved by tag").waitFor();
+  await analytics.getByText(/Last synced/).waitFor();
+  await analytics.getByText("Attempted but unsolved (1)").click();
+  await analytics.getByRole("link", { name: "Test attempt" }).waitFor();
+  await analytics.getByText(/Saved problems \(/).click();
+  const stage = analytics.getByRole("combobox", { name: /Stage for/ }).last();
+  await stage.selectOption("Reviewed");
+  await analytics.getByLabel("Filter saved problems").selectOption("Reviewed");
+  await analytics.getByRole("button", { name: /Remove/ }).waitFor();
+  const download = profile.waitForEvent("download");
+  await analytics.getByRole("button", { name: "Export CSV" }).click();
   assert.match(
-    await page
+    await readFile(await (await download).path(), "utf8"),
+    /Reviewed/,
+  );
+  await profile.screenshot({ path: path.join(results, "analytics.png") });
+  const other = watch(await context.newPage());
+  await other.goto(origin + "/profile/other");
+  await other.locator("#cfplus-analytics").waitFor({ state: "attached" });
+  assert.equal(await other.locator("#cfplus-analytics").isVisible(), false);
+  console.log("PASS in-profile analytics, private scope, saved stage and CSV");
+
+  const contest = watch(await context.newPage());
+  await contest.goto(origin + "/contests");
+  const schedule = contest.locator("#cfplus-upcoming");
+  await schedule.getByRole("heading", { name: "Upcoming Contests" }).waitFor();
+  assert.equal(
+    await schedule.evaluate((host) => host.previousElementSibling.id),
+    "native-schedule",
+  );
+  await schedule.getByText("Practice calendar fixture").waitFor();
+  await schedule.getByText(/^In /).waitFor();
+  assert.match(
+    await schedule
       .getByRole("link", { name: "Calendar ↗", exact: true })
       .getAttribute("href"),
     /calendar.google.com/,
   );
-  await page.getByLabel("Contest ID", { exact: true }).fill("99");
-  await page.getByRole("button", { name: "Check rating" }).click();
-  await page.getByText("Official rating change", { exact: true }).waitFor();
-  await page.getByLabel("Contest ID", { exact: true }).fill("98");
-  await page.getByRole("button", { name: "Check rating" }).click();
-  await page
-    .getByText("Estimated rating change", { exact: true })
-    .waitFor({ timeout: 30000 });
-  console.log(
-    "PASS synced progress charts, contest clock, calendar, official and provisional predictions",
-  );
-  // Browser permission dialogs are outside this headless test. Exercise Chrome's
-  // real alarm scheduling and cancellation with the grant precondition supplied.
-  await worker.evaluate(() => {
+  const permissionWindow = context.waitForEvent("page");
+  await schedule.getByRole("button", { name: "Remind me" }).click();
+  const permission = watch(await permissionWindow);
+  await permission
+    .getByRole("heading", { name: "Contest notifications" })
+    .waitFor();
+  // The actual browser permission prompt is outside headless page automation.
+  await background.evaluate(() => {
     const contains = chrome.permissions.contains.bind(chrome.permissions);
     chrome.permissions.contains = (arg) =>
       arg.permissions?.includes("notifications")
         ? Promise.resolve(true)
         : contains(arg);
   });
-  const alarmTime = await page.evaluate(async () => {
-    const r = await chrome.runtime.sendMessage({
-      type: "remind",
-      id: 100,
-      enable: true,
-    });
-    if (!r.ok) throw Error(r.error);
-    return (await chrome.alarms.get("contest-100")).scheduledTime;
+  await permission.evaluate(() => {
+    chrome.permissions.request = () => Promise.resolve(true);
   });
-  assert.ok(alarmTime > Date.now() + 60000);
-  await page.evaluate(() =>
-    chrome.runtime.sendMessage({ type: "remind", id: 100, enable: false }),
+  await permission
+    .getByRole("button", { name: "Allow and set reminder" })
+    .click();
+  if (!permission.isClosed()) await permission.waitForEvent("close");
+  await contest.evaluate(() => dispatchEvent(new Event("focus")));
+  await schedule.getByRole("button", { name: "Cancel reminder" }).waitFor();
+  assert.ok(
+    (await background.evaluate(() => chrome.alarms.get("contest-100")))
+      .scheduledTime > Date.now(),
   );
+  await schedule.getByRole("button", { name: "Cancel reminder" }).click();
+  await schedule.getByRole("button", { name: "Remind me" }).waitFor();
   assert.equal(
-    await worker.evaluate(() => chrome.alarms.get("contest-100")),
+    await background.evaluate(() => chrome.alarms.get("contest-100")),
     undefined,
   );
-  console.log("PASS optional reminder scheduling and cancellation");
-  const content = await context.newPage();
-  await content.route("https://codeforces.com/contest/4/problem/A", (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: '<div class="problem-statement"><div class="header"><div class="title">A. Watermelon</div></div></div>',
-    }),
+  await schedule.getByText("Rating predictor", { exact: true }).click();
+  const predictionHandle = schedule.getByLabel("Prediction handle");
+  await schedule.getByLabel("Contest ID").fill("99");
+  await predictionHandle.fill("sample");
+  await schedule.getByRole("button", { name: "Check rating" }).click();
+  await schedule.getByText("Official rating change").waitFor();
+  await schedule.getByLabel("Contest ID").fill("98");
+  await schedule.getByRole("button", { name: "Check rating" }).click();
+  await schedule.getByText("Estimated rating change").waitFor();
+  console.log(
+    "PASS in-page contests, permission handoff, alarms and rating predictor",
   );
-  await content.goto("https://codeforces.com/contest/4/problem/A");
-  await content
+
+  const cfProblem = watch(await context.newPage());
+  await cfProblem.goto(origin + "/problemset/problem/4/A");
+  await cfProblem
     .getByRole("button", { name: "Save Watermelon to Codeforces Plus" })
     .click();
-  await content
-    .getByRole("button", { name: "Saved to Codeforces Plus" })
+  await cfProblem.getByText("✓ Saved to library").waitFor();
+  await cfProblem.goto(origin + "/problemset");
+  await cfProblem
+    .getByRole("button", { name: "Save Way Too Long Words to Codeforces Plus" })
     .waitFor();
-  await page.goto(base + "/dashboard.html#library");
-  await page.getByRole("link", { name: "Watermelon" }).waitFor();
-  await page.getByText("✓ Solved").waitFor();
-  await page.reload();
-  await page.getByRole("link", { name: "Watermelon" }).waitFor();
-  console.log("PASS Codeforces page save button, accepted status, persistence");
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(base + "/dashboard.html#practice");
-  await page.getByRole("button", { name: "1200", exact: true }).click();
-  await page.getByRole("button", { name: "Find a 1200 problem" }).click();
-  await page.getByText("Rating pick · 1200").waitFor();
-  await mkdir(path.join(root, "test-results"), { recursive: true });
-  await page.screenshot({
-    path: path.join(root, "test-results", "practice.png"),
+
+  await background.evaluate(async () => {
+    globalThis.networkDown = true;
+    const { contestCache } = await chrome.storage.local.get("contestCache");
+    await chrome.storage.local.set({
+      contestCache: { ...contestCache, updated: 0 },
+    });
   });
+  await contest.reload();
+  await schedule.getByText(/Offline schedule/).waitFor();
+  await home.reload();
+  await practice.getByRole("button", { name: "Suggest a problem" }).click();
+  await practice.locator(".problem a").waitFor();
+  await profile.reload();
+  await analytics.getByText("Solved by rating").waitFor();
+  await analytics.getByRole("button", { name: "Sync profile" }).click();
+  await analytics.getByText(/Could not reach Codeforces/).waitFor();
+  await analytics.getByText("Solved by rating").waitFor();
+  console.log(
+    "PASS inline problem buttons, offline picks, cached schedule and localized sync error",
+  );
   assert.deepEqual(errors, []);
-  console.log("PASS full dashboard, no uncaught UI errors");
 } finally {
-  await context.close();
-  await rm(tmp, {
+  await context?.close();
+  await rm(temp, {
     recursive: true,
     force: true,
     maxRetries: 4,
