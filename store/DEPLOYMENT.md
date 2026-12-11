@@ -2,7 +2,7 @@
 
 ## Upload
 
-1. Open the Chrome Web Store Developer Dashboard using the intended publisher account. Select **New item** and upload `dist/codeforces-plus-1.0.1.zip`. Run `python scripts/package.py` from the repository root to regenerate the ZIP.
+1. Open the Chrome Web Store Developer Dashboard using the intended publisher account. Upload `dist/codeforces-plus-1.1.0.zip` under **New item** for a first submission or the existing item’s **Package** tab for an update. Run `python scripts/package.py` from the repository root to regenerate the ZIP.
 2. Use the listing below and choose English as the language. The 128 × 128 icon is `extension/icons/128.png`. Upload `store/practice.png` as the 1280 × 800 screenshot and `store/promo.png` as the 440 × 280 promotional tile.
 3. In the privacy tab, describe the handle, submissions, and saved problems as described in the policy. Review the dashboard's current data-disclosure definitions and certify only the statements that apply. Use the public privacy policy URL below.
 4. Choose distribution and submit for Chrome Web Store review from the publisher account.
@@ -15,9 +15,9 @@
 
 Find your next Codeforces problem, save a practice queue, explore solved stats, and track contests and rating estimates.
 
-Choose Next suggested problem for a pick based on your recent solves and saved topics. Pick an exact difficulty from 800 to 2200 whenever you want a focused session. Connect a public Codeforces handle to filter accepted problems and see the problems you attempted but haven't solved.
+Connect your public handle in the toolbar popup, then use Practice problem directly on Codeforces. Get a suggestion based on recent solves and saved topics or find a problem at an exact difficulty from 800 to 2200.
 
-Save problems from Codeforces with the + button, track their practice stage, and export your library as a CSV. Explore your solved difficulty and tag distributions, check upcoming contests in local time, set a reminder, or check an individual contest rating estimate. Published contest results display the official delta.
+Save problems with the + button, track their stage on your Codeforces profile, and export your library as a CSV. Explore your solved difficulty and tag distributions alongside Codeforces’ profile content. See upcoming contests in local time, set reminders, and check individual contest rating estimates on the Contests page.
 
 The practice library stays in your Chrome profile. The bundled catalog supports offline picks. Codeforces Plus is an independent extension.
 
@@ -36,4 +36,4 @@ The practice library stays in your Chrome profile. The bundled catalog supports 
 
 ## Reviewer walkthrough
 
-Open the toolbar popup. Select 1200 and click **Find problem**. Save the result and check the Library tab. The ↗ icon opens the dashboard. Progress accepts any public Codeforces handle and needs network access. Open a public Codeforces problem page to see the inline save button. Contests includes the clock and predictor. Enter a past contest ID and a handle that earned a rating change to see a published delta. Chrome requests notification permission only when a user asks for a reminder.
+Open the toolbar popup and connect a public Codeforces handle. On the Codeforces home page, find **Practice problem** above **Pay attention**. Select 1200, click **Find problem**, and save the result. Open the connected handle’s Codeforces profile to find **Practice analytics** and **Saved problems**. Open a public problem page to see the inline save button. On the Contests page, expand **Rating predictor** and check contest `2` for handle `tourist` to see a published delta. The **Remind me** action opens a permission window when notifications need approval.
