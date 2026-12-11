@@ -45,28 +45,57 @@ async function sync(handle) {
   }
 }
 const stageNames = ["Queued", "Practicing", "Reviewed"];
+const siteActions = new Set([
+  "account",
+  "suggest",
+  "savePage",
+  "pageState",
+  "profilePage",
+  "syncProfile",
+  "stage",
+  "remove",
+  "exportCSV",
+  "contests",
+  "forecast",
+  "remind",
+]);
 async function route(m, sender) {
   const local = sender.url?.startsWith(chrome.runtime.getURL(""));
-  if (!local && !["pageState", "savePage", "openProfile"].includes(m.type))
-    throw Error("Unsupported request.");
-  if (!local && new URL(sender.url).origin !== "https://codeforces.com")
+  const site = !local && sender.url ? new URL(sender.url) : null;
+  if (
+    !local &&
+    (site?.origin !== "https://codeforces.com" ||
+      sender.frameId !== 0 ||
+      !siteActions.has(m.type))
+  )
     throw Error("Unsupported page.");
+  if (
+    site &&
+    ["profilePage", "syncProfile", "stage", "remove", "exportCSV"].includes(
+      m.type,
+    )
+  ) {
+    const { profile } = await db.get("profile");
+    const handle = /^\/profile\/([\w.-]+)\/?$/i.exec(site.pathname)?.[1];
+    if (!profile || profile.handle.toLowerCase() !== handle?.toLowerCase()) {
+      if (m.type === "profilePage") return null;
+      throw Error("Open your connected Codeforces profile to use this action.");
+    }
+    if (m.type === "syncProfile") return sync(profile.handle);
+    if (m.type === "profilePage")
+      return { profile, ...(await db.get({ saved: [] })) };
+  }
   switch (m.type) {
-    case "state":
-      return db.get({ profile: null, saved: [], reminders: {} });
+    case "account": {
+      const { profile } = await db.get("profile");
+      return profile
+        ? { handle: profile.handle, updated: profile.updated }
+        : null;
+    }
     case "exportCSV":
       return serialize(writeCSV);
     case "pageState":
       return ((await db.get("saved")).saved || []).map(idOf);
-    case "openProfile": {
-      if (!/^[\w.-]{1,24}$/.test(m.handle)) throw Error("Invalid handle.");
-      await chrome.tabs.create({
-        url: chrome.runtime.getURL(
-          "dashboard.html#progress?handle=" + encodeURIComponent(m.handle),
-        ),
-      });
-      return;
-    }
     case "sync":
       return sync(m.handle.trim());
     case "disconnect":
@@ -86,10 +115,7 @@ async function route(m, sender) {
         return pick;
       });
     }
-    case "refreshCatalog":
-      return refreshCatalog();
-    case "savePage":
-    case "save": {
+    case "savePage": {
       if (!validId(m.id)) throw Error("Invalid problem.");
       const data = await catalog();
       let p = data.problems.find((p) => idOf(p) === m.id);
@@ -124,11 +150,35 @@ async function route(m, sender) {
           ),
         });
       });
-    case "contests":
-      return contests();
+    case "contests": {
+      if (m.cached) return db.get({ reminders: {} });
+      return { ...(await contests()), ...(await db.get({ reminders: {} })) };
+    }
     case "forecast":
       return forecast(m.contestId, m.handle.trim());
     case "remind":
+      if (!Number.isSafeInteger(m.id) || m.id <= 0)
+        throw Error("Invalid contest ID.");
+      if (
+        m.enable &&
+        !(await chrome.permissions.contains({ permissions: ["notifications"] }))
+      ) {
+        if (!site) throw Error("Allow notifications to set a reminder.");
+        const { contestCache } = await db.get("contestCache");
+        if (
+          !contestCache?.items.some(
+            (c) => c.id === m.id && c.startTimeSeconds * 1000 > Date.now(),
+          )
+        )
+          throw Error("This contest has already started.");
+        await chrome.windows.create({
+          url: chrome.runtime.getURL("notification.html?contest=" + m.id),
+          type: "popup",
+          width: 390,
+          height: 245,
+        });
+        return { permissionPending: true };
+      }
       return serialize(async () => {
         const { reminders, contestCache } = await db.get({
           reminders: {},
@@ -137,12 +187,6 @@ async function route(m, sender) {
         const c = contestCache?.items.find((c) => c.id === m.id);
         const key = "contest-" + m.id;
         if (m.enable) {
-          if (
-            !(await chrome.permissions.contains({
-              permissions: ["notifications"],
-            }))
-          )
-            throw Error("Allow notifications to set a reminder.");
           if (!c || c.startTimeSeconds * 1000 <= Date.now())
             throw Error("This contest has already started.");
           reminders[m.id] = c;
@@ -157,6 +201,7 @@ async function route(m, sender) {
           await chrome.alarms.clear(key);
         }
         await db.set({ reminders });
+        return { reminders };
       });
     default:
       throw Error("Unknown action.");

@@ -1,6 +1,6 @@
 {
   "name": "codeforces-plus",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Local-first Codeforces practice and contest companion",
   "scripts": {
     "test": "node --test tests/core.test.js",

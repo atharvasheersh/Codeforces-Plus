@@ -6,6 +6,6 @@ The extension contacts Codeforces directly over HTTPS to fetch public problems, 
 
 On supported Codeforces pages the extension reads problem identifiers, titles, and the profile handle needed for its save and progress buttons. The library's saved state stays within Chrome. Clicking a problem or contest link opens Codeforces. Choosing **Calendar ↗** opens Google Calendar with the contest title, time, and public contest URL. Saving the event and enabling email delivery are actions you control in Google Calendar.
 
-Use **Progress → Disconnect** to clear the synced handle and submission summary. Remove entries in **Library**, cancel contest reminders in **Contests**, or uninstall the extension to remove its local data. Downloaded CSV files and events you saved to a calendar can be removed from their respective locations.
+Use **Disconnect** in the toolbar popup to clear the synced handle and submission summary. Remove entries under **Saved problems** on your Codeforces profile, cancel reminders under **Upcoming Contests**, or uninstall the extension to remove its local data. Downloaded CSV files and events you saved to a calendar can be removed from their respective locations.
 
 For questions or data-handling issues, contact the maintainer through [the project's issue tracker](https://github.com/atharvasheersh/Codeforces-Plus/issues). Avoid including private information in public issues.
