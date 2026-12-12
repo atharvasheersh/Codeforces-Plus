@@ -86,6 +86,7 @@ async function route(m, sender) {
       return { profile, ...(await db.get({ saved: [] })) };
   }
   switch (m.type) {
+    case "popupAccount":
     case "account": {
       const { profile } = await db.get("profile");
       return profile

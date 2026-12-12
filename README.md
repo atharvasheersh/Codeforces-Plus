@@ -11,6 +11,8 @@ A Chrome extension for choosing and tracking practice directly on Codeforces. Us
 3. Choose **Load unpacked**. Select the folder containing `manifest.json` (the `extension` directory in a source checkout).
 4. Open the Codeforces Plus toolbar popup, enter your public handle, and click **Connect**. Reload any Codeforces tabs that were already open.
 
+When updating an unpacked install, extract the new ZIP into the same extension folder. In `chrome://extensions`, turn on **Developer mode** and click **Reload** on the Codeforces Plus card. Refresh the Codeforces tab afterwards. Keeping the same install preserves your handle and saved problems.
+
 ## Practice
 
 - **Practice problem** appears above **Pay attention** on the Codeforces home page. **Suggest a problem** uses your latest 20 unique solves or all unique solves from the past 30 days, whichever includes more. It takes a weighted median of available ratings, with weights halving every 20 positions, then targets one rating step higher. Recency uses the first accepted submission for each problem. Without eligible solve ratings, it falls back to your current rating, then recently saved problem ratings, and starts a new user at 800. It uses Jaccard similarity to group the tags of recent solves and saves.
@@ -36,6 +38,6 @@ python scripts/package.py
 
 The smoke test launches a temporary Chromium profile and uses site and API fixtures. Set `CHROMIUM_PATH` to use an existing Chromium executable, `EXTENSION_DIR` to test an extracted ZIP, or `PREVIOUS_EXTENSION_DIR` to test upgrading an existing v1.0.1 installation. To regenerate the startup catalog, run `python scripts/snapshot.py`.
 
-The deployment archive is `dist/codeforces-plus-1.1.0.zip`. Upload the ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
+The deployment archive is `dist/codeforces-plus-1.1.1.zip`. Upload the ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
 
 Independent project. Codeforces supplies the public problem and contest data. [Codeforces API](https://codeforces.com/apiHelp)

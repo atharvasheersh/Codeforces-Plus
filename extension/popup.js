@@ -6,8 +6,28 @@ const feedback = status();
 async function render() {
   let account;
   try {
-    account = await send("account");
+    account = await send("popupAccount");
   } catch (error) {
+    if (
+      /Unknown action|Receiving end does not exist|Extension context invalidated/i.test(
+        error.message,
+      )
+    ) {
+      report(
+        feedback,
+        "Chrome is still using an older copy of Codeforces Plus. Open Extensions, turn on Developer mode, and reload Codeforces Plus. Then refresh your Codeforces tab.",
+        true,
+      );
+      main.replaceChildren(
+        feedback,
+        button(
+          "Open Extensions",
+          () => chrome.tabs.create({ url: "chrome://extensions/" }),
+          feedback,
+        ),
+      );
+      return;
+    }
     report(feedback, error.message, true);
     main.replaceChildren(feedback, button("Retry", render, feedback));
     return;

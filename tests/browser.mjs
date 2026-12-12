@@ -15,16 +15,14 @@ const origin = "https://codeforces.com";
 const errors = [];
 let context;
 
-function launch(profile = "profile") {
-  return chromium.launchPersistentContext(path.join(temp, profile), {
+function launch() {
+  return chromium.launchPersistentContext(path.join(temp, "profile"), {
     channel: "chromium",
     headless: true,
     executablePath: process.env.CHROMIUM_PATH || undefined,
     viewport: { width: 1280, height: 800 },
-    args: [
-      "--disable-extensions-except=" + install,
-      "--load-extension=" + install,
-    ],
+    ignoreDefaultArgs: ["--disable-extensions"],
+    args: ["--enable-unsafe-extension-debugging"],
   });
 }
 function worker() {
@@ -195,8 +193,12 @@ async function routeSite() {
 try {
   await cp(previous || release, install, { recursive: true });
   context = await launch();
+  const devtools = await context.browser().newBrowserCDPSession();
+  const { id: extensionId } = await devtools.send("Extensions.loadUnpacked", {
+    path: install,
+  });
+  await devtools.detach();
   let background = await worker();
-  const extensionId = new URL(background.url()).hostname;
   if (previous) {
     assert.equal(
       await background.evaluate(() => chrome.runtime.getManifest().version),
@@ -206,23 +208,26 @@ try {
       ({ profile, saved }) => chrome.storage.local.set({ profile, saved }),
       { profile: legacyProfile, saved: legacySaved },
     );
-    await context.close();
-    context = null;
-    await rm(install, { recursive: true, force: true });
-    await cp(release, install, { recursive: true });
-    // Keep the database written by the old release without Chromium's
-    // registered service worker cache, which survives an unpacked restart.
-    const settings = path.join(
-      "Default",
-      "Local Extension Settings",
-      extensionId,
-    );
-    await cp(
-      path.join(temp, "profile", settings),
-      path.join(temp, "updated", settings),
-      { recursive: true },
-    );
-    context = await launch("updated");
+    // Updating files in place leaves the running worker and content-script
+    // registration on the previous build until Chromium reloads the install.
+    await cp(release, install, { recursive: true, force: true });
+    const stale = await context.newPage();
+    await stale.goto("chrome-extension://" + extensionId + "/popup.html");
+    await stale.getByText(/Chrome is still using an older copy/).waitFor();
+    const manager = context.waitForEvent("page");
+    await stale.getByRole("button", { name: "Open Extensions" }).click();
+    const extensions = await manager;
+    await extensions.waitForURL("chrome://extensions/");
+    const item = extensions
+      .locator("extensions-item")
+      .filter({ hasText: "Codeforces Plus" });
+    const reload = item.getByRole("button", { name: "Reload", exact: true });
+    const developerMode = extensions.locator("#devMode");
+    if (!(await developerMode.evaluate((toggle) => toggle.checked)))
+      await developerMode.click();
+    await reload.click();
+    await item.getByText("1.1.1", { exact: true }).waitFor();
+    await extensions.close();
   }
   const base = "chrome-extension://" + extensionId;
   await routeSite();
@@ -239,8 +244,9 @@ try {
   assert.equal(new URL(background.url()).hostname, extensionId);
   assert.equal(
     await background.evaluate(() => chrome.runtime.getManifest().version),
-    "1.1.0",
+    "1.1.1",
   );
+  assert.ok(background.url().endsWith("/background.js"));
   await fixture();
   if (previous) {
     await popup.getByText("Connected as sample").waitFor();
@@ -258,7 +264,7 @@ try {
       .getByRole("heading", { name: "Configure Codeforces handle" })
       .waitFor();
     console.log(
-      "PASS v1.0.1 storage loads in v1.1.0 with profile and practice stage",
+      "PASS stale-worker recovery and in-place upgrade preserve the profile and practice stage",
     );
   }
   await popup

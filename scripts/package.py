@@ -6,7 +6,8 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 root = Path(__file__).resolve().parents[1]
 ext = root / "extension"
 manifest = json.loads((ext / "manifest.json").read_text(encoding="utf-8"))
-files = ["manifest.json", "worker.js", "api.js", "core.js", "prediction.js",
+files = ["manifest.json", manifest["background"]["service_worker"], "worker.js",
+         "api.js", "core.js", "prediction.js",
          "content.js", "site.js", "site-style.js", "ui.js",
          "popup.html", "popup.js", "popup.css",
          "notification.html", "notification.js",
