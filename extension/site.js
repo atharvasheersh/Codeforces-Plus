@@ -60,6 +60,17 @@ function addPracticeHelp(heading) {
   heading.after(help);
 }
 
+const savedHash = "#cfplus-saved";
+const libraryEvents = new EventTarget();
+
+async function saveProblem(id, name) {
+  await send("savePage", { id, name });
+  const account = await send("account").catch(() => null);
+  const url = account && "/profile/" + encodeURIComponent(account.handle) + savedHash;
+  libraryEvents.dispatchEvent(new Event("saved"));
+  return url;
+}
+
 function mountPractice() {
   const widget = panel("cfplus-practice", "Practice problem", "practice");
   if (!widget) return;
@@ -117,19 +128,8 @@ function mountPractice() {
       const save = button(
         "+ Save",
         async () => {
-          await send("savePage", { id: idOf(problem), name: problem.name });
-          const account = await send("account").catch(() => null);
-          save.replaceWith(
-            account
-              ? link(
-                  "Saved",
-                  "/profile/" +
-                    encodeURIComponent(account.handle) +
-                    "#cfplus-analytics",
-                )
-              : el("span", "Saved", "muted"),
-          );
-          report(feedback, "Saved to your library.");
+          const url = await saveProblem(idOf(problem), problem.name);
+          save.replaceWith(url ? link("Saved", url) : el("span", "Saved"));
         },
         feedback,
       );
@@ -205,7 +205,36 @@ function mountProfile() {
   const feedback = status();
   const summary = group("");
   const attempts = el("details");
-  const library = el("details", null, "library");
+  const saved = panel(savedHash.slice(1), "Saved problems", "saved");
+  saved.host.hidden = true;
+  const content = pageContent();
+  const menu = content.querySelector(".second-level-menu-list");
+  const contests = menu?.querySelector('a[href*="/contests/with/"]')?.closest("li");
+  const tab = link("Saved", savedHash);
+  tab.style.setProperty("color", "#c00", "important");
+  const entry = el(menu ? "li" : "div");
+  entry.append(tab);
+  const menuBox = menu?.closest(".second-level-menu") || menu;
+  if (menuBox) menuBox.after(saved.host);
+  else content.prepend(saved.host);
+  const libraryFeedback = status();
+
+  function showLibrary(scroll = false) {
+    const open = !host.hidden && location.hash === savedHash;
+    saved.host.hidden = !open;
+    if (open) {
+      tab.setAttribute("aria-current", "location");
+      if (scroll) saved.host.scrollIntoView({ block: "nearest" });
+    } else tab.removeAttribute("aria-current");
+  }
+
+  window.addEventListener("hashchange", () => showLibrary(true));
+  libraryEvents.addEventListener("saved", () => {
+    if (host.hidden) return;
+    filter.value = "All";
+    libraryLimit = 20;
+    refresh();
+  });
   let data;
   let request = 0;
   let syncing = false;
@@ -217,17 +246,20 @@ function mountProfile() {
     "Filter saved problems",
   );
   const libraryRows = group("");
-  const libraryTitle = el("summary");
+  const libraryTitle = saved.host.shadowRoot.querySelector("h2");
   filter.addEventListener("change", () => {
     libraryLimit = 20;
     drawLibrary();
   });
-  library.append(
-    libraryTitle,
-    group("controls", filter, button("Export CSV", downloadCSV, feedback)),
+  saved.body.append(
+    group("row",
+      group("controls", filter, button("Export CSV", downloadCSV, libraryFeedback)),
+      link("Back to profile", "#"),
+    ),
+    libraryFeedback,
     libraryRows,
   );
-  body.append(summary, feedback, attempts, library);
+  body.append(summary, feedback, attempts);
 
   function drawLibrary() {
     const { profile, saved } = data;
@@ -250,7 +282,7 @@ function mountProfile() {
             await refresh();
           } catch (error) {
             stage.value = problem.stage;
-            report(feedback, error.message, true);
+            report(libraryFeedback, error.message, true);
           } finally {
             stage.disabled = false;
           }
@@ -261,9 +293,9 @@ function mountProfile() {
         async () => {
           await send("remove", { id: idOf(problem) });
           await refresh();
-          report(feedback, "Problem removed.");
+          report(libraryFeedback, "Problem removed.");
         },
-        feedback,
+        libraryFeedback,
       );
       remove.setAttribute("aria-label", "Remove " + problem.name);
       return problemRow(problem, group("controls", stage, remove));
@@ -286,7 +318,7 @@ function mountProfile() {
             libraryLimit += 20;
             drawLibrary();
           },
-          feedback,
+          libraryFeedback,
           "more",
         ),
       );
@@ -340,7 +372,18 @@ function mountProfile() {
       const next = await send("profilePage");
       if (current !== request) return;
       host.hidden = !next;
-      if (!next) return;
+      if (!next) {
+        entry.remove();
+        saved.host.hidden = true;
+        data = null;
+        return;
+      }
+      const first = !data;
+      if (!entry.isConnected) {
+        if (contests) contests.after(entry);
+        else if (menu) menu.append(entry);
+        else saved.host.before(entry);
+      }
       data = next;
       const { profile } = data;
       const counts = stats(profile.solved);
@@ -366,6 +409,7 @@ function mountProfile() {
       );
       drawAttempts(profile.attempted);
       drawLibrary();
+      showLibrary(first);
     } catch (error) {
       if (current === request && data) report(feedback, error.message, true);
     }
@@ -420,7 +464,7 @@ async function mountProblemButtons(path) {
     const save = button(
       full ? "+ Save problem" : "+",
       async () => {
-        await send("savePage", { id, name });
+        await saveProblem(id, name);
         mark();
       },
       feedback,

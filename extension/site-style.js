@@ -56,7 +56,7 @@ details { margin-top: 5px; }
 .help { width: min(34em, 94vw); max-height: 85vh; overflow: auto; }
 .help .row { flex-wrap: nowrap; color: #3b5998; font-size: 1.5rem; border-bottom: 1px solid #b9b9b9; padding-bottom: .4em; }
 .help h3 { font-size: 1em; margin: .85em 0 .2em; }
-.library { margin-top: 12px; }
+.saved .body { padding: 1em; }
 .result { background: #f3f6fb; padding: 5px 7px; }
 .countdown { font-weight: 700; color: #3b5998; }
 `;
