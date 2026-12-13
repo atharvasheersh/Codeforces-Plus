@@ -61,12 +61,27 @@ function addPracticeHelp(heading) {
 }
 
 const savedHash = "#cfplus-saved";
+let noticeTimer;
 const libraryEvents = new EventTarget();
 
 async function saveProblem(id, name) {
   await send("savePage", { id, name });
   const account = await send("account").catch(() => null);
   const url = account && "/profile/" + encodeURIComponent(account.handle) + savedHash;
+  const host = el("div");
+  host.id = "cfplus-notice";
+  const notice = group("notice", el("strong", "Problem saved."));
+  notice.setAttribute("role", "status");
+  if (url) {
+    notice.append(" Open ", link("Saved on your profile", url), " to view your list.");
+  } else {
+    notice.append(" Connect your handle in Codeforces Plus to see Saved on your profile.");
+  }
+  surface(host).append(notice);
+  document.getElementById(host.id)?.remove();
+  document.body.append(host);
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => host.remove(), 6500);
   libraryEvents.dispatchEvent(new Event("saved"));
   return url;
 }
