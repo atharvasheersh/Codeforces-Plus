@@ -38,6 +38,6 @@ python scripts/package.py
 
 The smoke test launches a temporary Chromium profile and uses site and API fixtures. Set `CHROMIUM_PATH` to use an existing Chromium executable, `EXTENSION_DIR` to test an extracted ZIP, or `PREVIOUS_EXTENSION_DIR` to test upgrading an existing v1.0.1 installation. To regenerate the startup catalog, run `python scripts/snapshot.py`.
 
-The deployment archive is `dist/codeforces-plus-1.1.1.zip`. Upload the ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
+The deployment archive is `dist/codeforces-plus-1.1.2.zip`. Upload the ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
 
 Independent project. Codeforces supplies the public problem and contest data. [Codeforces API](https://codeforces.com/apiHelp)
