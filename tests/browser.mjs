@@ -133,7 +133,7 @@ async function fixture() {
 }
 
 const layoutCSS =
-  "html{font-size:10px}body{font:1.4rem verdana,arial,sans-serif;margin:24px}h4{font-size:1.2em}a:link{color:#0000cc}#body{max-width:1180px;margin:auto}#sidebar{float:right;width:305px;margin-left:18px}#pageContent{overflow:hidden;min-height:400px}.roundbox{border:1px solid #bfc5ce;border-radius:5px;margin-bottom:14px}.caption{color:#3b5998;font-size:1.5rem;font-weight:bold;margin:.2em 0;padding:0 0 .3em .5em;border-bottom:1px solid #b9b9b9}.native-body,.native-post{padding:12px}.native-post p{max-width:580px}@media(max-width:720px){body{margin:9px}#sidebar{display:none}}";
+  "html{font-size:10px}body{font:1.4rem verdana,arial,sans-serif;margin:24px}h4{font-size:1.2em}.second-level-menu-list{list-style:none;display:flex;gap:16px;padding:0}.second-level-menu-list a{color:black;text-transform:uppercase;font:bold 1.2rem sans-serif;text-decoration:none}a:link{color:#0000cc}#body{max-width:1180px;margin:auto}#sidebar{float:right;width:305px;margin-left:18px}#pageContent{overflow:hidden;min-height:400px}.roundbox{border:1px solid #bfc5ce;border-radius:5px;margin-bottom:14px}.caption{color:#3b5998;font-size:1.5rem;font-weight:bold;margin:.2em 0;padding:0 0 .3em .5em;border-bottom:1px solid #b9b9b9}.native-body,.native-post{padding:12px}.native-post p{max-width:580px}@media(max-width:720px){body{margin:9px}#sidebar{display:none}}";
 async function matchTypography(panel, selectors) {
   for (const [inside, outside] of Object.entries(selectors)) {
     const [actual, expected] = await panel.evaluate((host, [inside, outside]) => {
@@ -164,7 +164,7 @@ function documentFor(kind) {
     home,
     fallback: home,
     profile:
-      '<div class="userbox"><h1>sample</h1><p>Native profile information</p></div><div id="native-rating"><h4>Native rating graph</h4></div>',
+      '<div class="second-level-menu"><ul class="second-level-menu-list"><li><a href="/profile/sample">sample</a></li><li><a href="/contests/with/sample">Contests</a></li></ul></div><div class="userbox"><h1>sample</h1><p>Native profile information</p></div><div id="native-rating"><h4>Native rating graph</h4></div>',
     contests:
       '<div class="contestList"><div class="datatable" id="native-schedule"><div>Current or upcoming contests</div><table><tr><td>Native round</td></tr></table></div><div id="native-past">Past contests</div></div>',
     problem:
@@ -269,7 +269,7 @@ try {
     await popup.getByText("Connected as sample").waitFor();
     const migrated = watch(await context.newPage());
     await migrated.goto(origin + "/profile/Sample");
-    await migrated.getByText("Saved problems (1)").click();
+    await migrated.getByRole("link", { name: "Saved", exact: true }).click();
     await migrated.getByLabel("Stage for Kefa and Park").waitFor();
     assert.equal(
       await migrated.getByLabel("Stage for Kefa and Park").inputValue(),
@@ -299,12 +299,14 @@ try {
 
   const home = watch(await context.newPage());
   await home.goto(origin + "/");
+  const results = path.join(repo, "test-results");
+  await mkdir(results, { recursive: true });
   const practice = home.locator("#cfplus-practice");
   await practice.getByRole("heading").waitFor();
   assert.equal(await practice.count(), 1);
   await matchTypography(practice, {
     h2: "#native-attention .caption",
-    button: "#native-attention a",
+    ".controls button": "#native-attention a",
     select: "#native-attention .native-body",
   });
   assert.equal(
@@ -317,6 +319,16 @@ try {
     ),
     1,
   );
+  assert.match(
+    await practice.locator("h2").evaluate(node => getComputedStyle(node, "::before").content),
+    /→/,
+  );
+  const help = practice.getByRole("button", { name: "How are problems recommended?" });
+  await help.click();
+  await practice.getByRole("dialog").getByText(/weighted median/).first().waitFor();
+  await home.screenshot({ path: path.join(results, "help.png") });
+  await home.keyboard.press("Escape");
+  await practice.getByRole("dialog").waitFor({ state: "hidden" });
   await practice.getByRole("button", { name: "Suggest a problem" }).click();
   await practice.locator(".problem a").waitFor();
   assert.ok(
@@ -330,6 +342,14 @@ try {
   const pick = await practice.locator(".problem a").getAttribute("href");
   await practice.getByRole("button", { name: "+ Save", exact: true }).click();
   await practice.getByRole("link", { name: "Saved", exact: true }).waitFor();
+  const notice = home.locator("#cfplus-notice");
+  await notice.getByText("Problem saved.").waitFor();
+  const bounds = await notice.boundingBox();
+  const viewport = home.viewportSize();
+  assert.equal(viewport.width - bounds.x - bounds.width, 16);
+  assert.equal(viewport.height - bounds.y - bounds.height, 16);
+  const savedUrl = await notice.getByRole("link").getAttribute("href");
+  assert.equal(savedUrl, "/profile/sample#cfplus-saved");
   await practice.getByRole("button", { name: "Find problem" }).click();
   await home.waitForFunction(
     (url) =>
@@ -339,8 +359,6 @@ try {
     pick,
   );
 
-  const results = path.join(repo, "test-results");
-  await mkdir(results, { recursive: true });
   await home.screenshot({ path: path.join(results, "practice.png") });
   await home.setViewportSize({ width: 360, height: 760 });
   await home.waitForFunction(
@@ -353,6 +371,11 @@ try {
     360,
   );
   await home.screenshot({ path: path.join(results, "practice-narrow.png") });
+  await help.click();
+  const dialog = practice.getByRole("dialog");
+  await dialog.waitFor();
+  assert.ok(await dialog.evaluate(node => node.scrollWidth === node.clientWidth));
+  await dialog.getByRole("button", { name: "Close explanation" }).click();
   await home.setViewportSize({ width: 1280, height: 800 });
   await home.goto(origin + "/?noAttention=1");
   await practice.getByRole("heading").waitFor();
@@ -384,22 +407,39 @@ try {
   });
   await analytics.getByText("Attempted but unsolved (1)").click();
   await analytics.getByRole("link", { name: "Test attempt" }).waitFor();
-  await analytics.getByText(/Saved problems \(/).click();
-  const stage = analytics.getByRole("combobox", { name: /Stage for/ }).last();
+  const library = profile.locator("#cfplus-saved");
+  const tab = profile.locator(".second-level-menu-list li:nth-child(2) + li a");
+  assert.equal(await tab.textContent(), "Saved");
+  assert.equal(await tab.evaluate(a => getComputedStyle(a).color), "rgb(204, 0, 0)");
+  assert.equal(await library.isVisible(), false);
+  await tab.click();
+  await library.getByRole("heading", { name: /Saved problems/ }).waitFor();
+  const stage = library.getByRole("combobox", { name: /Stage for/ }).last();
   await stage.selectOption("Reviewed");
-  await analytics.getByLabel("Filter saved problems").selectOption("Reviewed");
-  await analytics.getByRole("button", { name: /Remove/ }).waitFor();
+  await library.getByLabel("Filter saved problems").selectOption("Reviewed");
+  await library.getByRole("button", { name: /Remove/ }).waitFor();
   const download = profile.waitForEvent("download");
-  await analytics.getByRole("button", { name: "Export CSV" }).click();
+  await library.getByRole("button", { name: "Export CSV" }).click();
   assert.match(
     await readFile(await (await download).path(), "utf8"),
     /Reviewed/,
   );
+  await profile.screenshot({ path: path.join(results, "library.png") });
+  await library.getByText("Back to profile").click();
+  await library.waitFor({ state: "hidden" });
+  await profile.getByRole("button", { name: "Find problem" }).click();
+  await profile.getByRole("button", { name: "+ Save", exact: true }).click();
+  await profile.locator("#cfplus-notice a").click();
+  await library.getByRole("heading", { name: previous ? "Saved problems (3)" : "Saved problems (2)" }).waitFor();
+  await library.getByText("Back to profile").click();
+  await profile.reload();
+  await analytics.getByText("Solved by tag").waitFor();
   await profile.screenshot({ path: path.join(results, "analytics.png") });
   const other = watch(await context.newPage());
   await other.goto(origin + "/profile/other");
   await other.locator("#cfplus-analytics").waitFor({ state: "attached" });
   assert.equal(await other.locator("#cfplus-analytics").isVisible(), false);
+  assert.equal(await other.locator('a[href="#cfplus-saved"]').count(), 0);
   console.log("PASS in-profile analytics, private scope, saved stage and CSV");
 
   const contest = watch(await context.newPage());
@@ -470,10 +510,13 @@ try {
     .getByRole("button", { name: "Save Watermelon to Codeforces Plus" })
     .click();
   await cfProblem.getByText("✓ Saved to library").waitFor();
+  await cfProblem.locator("#cfplus-notice a").click();
+  await cfProblem.locator("#cfplus-saved").getByRole("link", { name: "Watermelon" }).waitFor();
   await cfProblem.goto(origin + "/problemset");
   await cfProblem
     .getByRole("button", { name: "Save Way Too Long Words to Codeforces Plus" })
-    .waitFor();
+    .click();
+  await cfProblem.locator("#cfplus-notice").getByText("Problem saved.").waitFor();
 
   await background.evaluate(async () => {
     globalThis.networkDown = true;
