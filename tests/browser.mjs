@@ -133,7 +133,24 @@ async function fixture() {
 }
 
 const layoutCSS =
-  "body{font:14px Arial;color:#222;margin:24px}#body{max-width:1180px;margin:auto}#sidebar{float:right;width:305px;margin-left:18px}#pageContent{overflow:hidden;min-height:400px}.roundbox{border:1px solid #bfc5ce;border-radius:5px;margin-bottom:14px}.caption{color:#35558c;font:bold 15px Arial;background:#f6f7f9;padding:8px}.native-body,.native-post{padding:12px}.native-post p{max-width:580px}@media(max-width:720px){body{margin:9px}#sidebar{display:none}}";
+  "html{font-size:10px}body{font:1.4rem verdana,arial,sans-serif;margin:24px}h4{font-size:1.2em}a:link{color:#0000cc}#body{max-width:1180px;margin:auto}#sidebar{float:right;width:305px;margin-left:18px}#pageContent{overflow:hidden;min-height:400px}.roundbox{border:1px solid #bfc5ce;border-radius:5px;margin-bottom:14px}.caption{color:#3b5998;font-size:1.5rem;font-weight:bold;margin:.2em 0;padding:0 0 .3em .5em;border-bottom:1px solid #b9b9b9}.native-body,.native-post{padding:12px}.native-post p{max-width:580px}@media(max-width:720px){body{margin:9px}#sidebar{display:none}}";
+async function matchTypography(panel, selectors) {
+  for (const [inside, outside] of Object.entries(selectors)) {
+    const [actual, expected] = await panel.evaluate((host, [inside, outside]) => {
+      function typography(node) {
+        const { fontFamily, fontSize, fontWeight, color, lineHeight } =
+          getComputedStyle(node);
+        return { fontFamily, fontSize, fontWeight, color, lineHeight };
+      }
+      return [
+        typography(host.shadowRoot.querySelector(inside)),
+        typography(document.querySelector(outside)),
+      ];
+    }, [inside, outside]);
+    assert.deepEqual(actual, expected, inside + " should match " + outside);
+  }
+}
+
 function documentFor(kind) {
   const attention =
     '<div class="roundbox" id="native-attention"><div class="caption">→ Pay attention</div><div class="native-body"><b>Before contest</b><p>Educational Codeforces Round</p><a href="/contests">Register now »</a></div></div>';
@@ -147,7 +164,7 @@ function documentFor(kind) {
     home,
     fallback: home,
     profile:
-      '<div class="userbox"><h1>sample</h1><p>Native profile information</p></div><div id="native-rating">Native rating graph</div>',
+      '<div class="userbox"><h1>sample</h1><p>Native profile information</p></div><div id="native-rating"><h4>Native rating graph</h4></div>',
     contests:
       '<div class="contestList"><div class="datatable" id="native-schedule"><div>Current or upcoming contests</div><table><tr><td>Native round</td></tr></table></div><div id="native-past">Past contests</div></div>',
     problem:
@@ -285,6 +302,11 @@ try {
   const practice = home.locator("#cfplus-practice");
   await practice.getByRole("heading").waitFor();
   assert.equal(await practice.count(), 1);
+  await matchTypography(practice, {
+    h2: "#native-attention .caption",
+    button: "#native-attention a",
+    select: "#native-attention .native-body",
+  });
   assert.equal(
     await practice.evaluate((host) => host.nextElementSibling.id),
     "native-attention",
@@ -354,6 +376,12 @@ try {
   );
   await analytics.getByText("Solved by tag").waitFor();
   await analytics.getByText(/Last synced/).waitFor();
+  await matchTypography(analytics, {
+    h2: "#native-rating h4",
+    h3: "#native-rating h4",
+    ".bar span": ".userbox p",
+    button: "nav a",
+  });
   await analytics.getByText("Attempted but unsolved (1)").click();
   await analytics.getByRole("link", { name: "Test attempt" }).waitFor();
   await analytics.getByText(/Saved problems \(/).click();
