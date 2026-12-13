@@ -243,7 +243,7 @@ try {
     if (!(await developerMode.evaluate((toggle) => toggle.checked)))
       await developerMode.click();
     await reload.click();
-    await item.getByText("1.1.2", { exact: true }).waitFor();
+    await item.getByText("1.1.3", { exact: true }).waitFor();
     await extensions.close();
   }
   const base = "chrome-extension://" + extensionId;
@@ -261,7 +261,7 @@ try {
   assert.equal(new URL(background.url()).hostname, extensionId);
   assert.equal(
     await background.evaluate(() => chrome.runtime.getManifest().version),
-    "1.1.2",
+    "1.1.3",
   );
   assert.ok(background.url().endsWith("/background.js"));
   await fixture();
