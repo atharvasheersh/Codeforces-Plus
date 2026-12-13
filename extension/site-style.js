@@ -10,7 +10,9 @@ export const siteStyles = `
 section { min-width: 0; background: white; border: 1px solid #b9b9b9; border-radius: var(--border-radius, 5px); overflow-wrap: anywhere; }
 h2 { border-bottom: 1px solid #b9b9b9; color: #3b5998; font-size: 1.5rem; margin: .2em 0; padding: 0 0 .3em .5em; }
 .practice h2::before { content: "→ "; }
-h3 { font: 700 14px/1.35 Arial, sans-serif; color: #35558c; margin: 8px 0; }
+.analytics { padding: 1em; }
+.analytics h2, h3 { font-size: 1.2em; color: inherit; margin: .8em 0; padding: 0; border: 0; }
+.analytics .body { padding: 0; }
 p { margin: 5px 0; }
 p[role=status]:empty { display: none; }
 a:link { color: #0000cc; }
@@ -35,7 +37,7 @@ small { font-size: inherit; }
 .item small { display: block; }
 .metrics { align-items: stretch; }
 .metric { background: #f3f6fb; padding: 5px 9px; border-radius: 3px; min-width: 75px; }
-.metric strong { display: block; color: #244f86; font-size: 17px; }
+.metric strong { display: block; font-size: 1.2em; }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr)); gap: 10px; margin: 6px 0; }
 .chart { border: 1px solid #e1e6ee; padding: 0 8px 7px; min-width: 0; }
 .chart-list { display: grid; gap: 4px; max-height: 185px; overflow: auto; }

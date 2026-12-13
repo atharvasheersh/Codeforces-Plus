@@ -165,7 +165,7 @@ async function downloadCSV() {
 }
 
 function mountProfile() {
-  const widget = panel("cfplus-analytics", "Practice analytics");
+  const widget = panel("cfplus-analytics", "Practice analytics", "analytics");
   if (!widget) return;
   const { host, body } = widget;
   host.hidden = true;
