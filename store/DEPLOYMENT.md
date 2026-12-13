@@ -2,7 +2,7 @@
 
 ## Upload
 
-1. Open the Chrome Web Store Developer Dashboard using the intended publisher account. Upload `dist/codeforces-plus-1.1.2.zip` under **New item** for a first submission or the existing item’s **Package** tab for an update. Run `python scripts/package.py` from the repository root to regenerate the ZIP.
+1. Open the Chrome Web Store Developer Dashboard using the intended publisher account. Upload `dist/codeforces-plus-1.1.3.zip` under **New item** for a first submission or the existing item’s **Package** tab for an update. Run `python scripts/package.py` from the repository root to regenerate the ZIP.
 2. Use the listing below and choose English as the language. The 128 × 128 icon is `extension/icons/128.png`. Upload `store/practice.png` as the 1280 × 800 screenshot and `store/promo.png` as the 440 × 280 promotional tile.
 3. In the privacy tab, describe the handle, submissions, and saved problems as described in the policy. Review the dashboard's current data-disclosure definitions and certify only the statements that apply. Use the public privacy policy URL below.
 4. Choose distribution and submit for Chrome Web Store review from the publisher account.
@@ -36,4 +36,4 @@ The practice library stays in your Chrome profile. The bundled catalog supports 
 
 ## Reviewer walkthrough
 
-Open the toolbar popup and connect a public Codeforces handle. On the Codeforces home page, find **Practice problem** above **Pay attention**. Select 1200, click **Find problem**, and save the result. Open the connected handle’s Codeforces profile to find **Practice analytics** and **Saved problems**. Open a public problem page to see the inline save button. On the Contests page, expand **Rating predictor** and check contest `2` for handle `tourist` to see a published delta. The **Remind me** action opens a permission window when notifications need approval.
+Open the toolbar popup and connect a public Codeforces handle. On the Codeforces home page, find **Practice problem** above **Pay attention**. Select 1200, click **Find problem**, and save the result. Follow the bottom-right confirmation to **Saved** on the connected profile. Check that the red **Saved** link follows **Contests** and that **Practice analytics** remains below the profile. Open a public problem page to see the inline save button. On the Contests page, expand **Rating predictor** and check contest `2` for handle `tourist` to see a published delta. The **Remind me** action opens a permission window when notifications need approval.

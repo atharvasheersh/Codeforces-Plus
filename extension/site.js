@@ -29,10 +29,68 @@ function panel(id, title, layout) {
   return { host, body };
 }
 
+function addPracticeHelp(heading) {
+  const help = el("div", null, "help");
+  help.popover = "auto";
+  help.setAttribute("role", "dialog");
+  help.setAttribute("aria-label", "How are problems recommended?");
+  const toggle = el("button", "?", "help-toggle");
+  toggle.type = "button";
+  toggle.setAttribute("aria-label", "How are problems recommended?");
+  toggle.popoverTargetElement = help;
+  const close = el("button", "×", "close");
+  close.setAttribute("aria-label", "Close explanation");
+  close.popoverTargetElement = help;
+  close.popoverTargetAction = "hide";
+  help.append(
+    group("row", el("strong", "How are problems recommended?"), close),
+    el("h3", "Estimating your practice level"),
+    el("p", "Codeforces Plus looks at your last 20 unique solves or everything you solved in the past 30 days, whichever includes more problems. Each problem counts once, from your first accepted submission."),
+    el("p", "It takes the weighted median of the problem ratings. Newer solves count more. For example, your most recent solve carries twice the weight of a problem you solved 20 places earlier."),
+    el("h3", "Choosing a challenge"),
+    el("p", "Suggest a problem aims about 100 points above your practice level. If your weighted median is 1200, the target is 1300. The actual pick can be a nearby rating."),
+    el("h3", "Matching topics"),
+    el("p", "The extension groups up to 30 recent solves and 12 recent saves by shared tags. It compares tags using Jaccard similarity, the fraction of all distinct tags that both sets share. Problems close to your target with familiar topics score higher."),
+    el("h3", "Keeping picks fresh"),
+    el("p", "Both modes skip saved problems and synced solves. They avoid the last 60 suggestions when alternatives exist. A little randomness adds variety."),
+    el("h3", "Want an exact rating?"),
+    el("p", "Choose 800 to 2200 and click Find problem. You’ll get a random eligible problem at that exact rating, regardless of your practice level or preferred topics."),
+  );
+  heading.append(toggle);
+  heading.after(help);
+}
+
+const savedHash = "#cfplus-saved";
+let noticeTimer;
+const libraryEvents = new EventTarget();
+
+async function saveProblem(id, name) {
+  await send("savePage", { id, name });
+  const account = await send("account").catch(() => null);
+  const url = account && "/profile/" + encodeURIComponent(account.handle) + savedHash;
+  const host = el("div");
+  host.id = "cfplus-notice";
+  const notice = group("notice", el("strong", "Problem saved."));
+  notice.setAttribute("role", "status");
+  if (url) {
+    notice.append(" Open ", link("Saved on your profile", url), " to view your list.");
+  } else {
+    notice.append(" Connect your handle in Codeforces Plus to see Saved on your profile.");
+  }
+  surface(host).append(notice);
+  document.getElementById(host.id)?.remove();
+  document.body.append(host);
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => host.remove(), 6500);
+  libraryEvents.dispatchEvent(new Event("saved"));
+  return url;
+}
+
 function mountPractice() {
   const widget = panel("cfplus-practice", "Practice problem", "practice");
   if (!widget) return;
   const { host, body } = widget;
+  addPracticeHelp(host.shadowRoot.querySelector("h2"));
   const sidebar = document.querySelector("#sidebar");
 
   function place() {
@@ -85,19 +143,8 @@ function mountPractice() {
       const save = button(
         "+ Save",
         async () => {
-          await send("savePage", { id: idOf(problem), name: problem.name });
-          const account = await send("account").catch(() => null);
-          save.replaceWith(
-            account
-              ? link(
-                  "Saved",
-                  "/profile/" +
-                    encodeURIComponent(account.handle) +
-                    "#cfplus-analytics",
-                )
-              : el("span", "Saved", "muted"),
-          );
-          report(feedback, "Saved to your library.");
+          const url = await saveProblem(idOf(problem), problem.name);
+          save.replaceWith(url ? link("Saved", url) : el("span", "Saved"));
         },
         feedback,
       );
@@ -173,7 +220,36 @@ function mountProfile() {
   const feedback = status();
   const summary = group("");
   const attempts = el("details");
-  const library = el("details", null, "library");
+  const saved = panel(savedHash.slice(1), "Saved problems", "saved");
+  saved.host.hidden = true;
+  const content = pageContent();
+  const menu = content.querySelector(".second-level-menu-list");
+  const contests = menu?.querySelector('a[href*="/contests/with/"]')?.closest("li");
+  const tab = link("Saved", savedHash);
+  tab.style.setProperty("color", "#c00", "important");
+  const entry = el(menu ? "li" : "div");
+  entry.append(tab);
+  const menuBox = menu?.closest(".second-level-menu") || menu;
+  if (menuBox) menuBox.after(saved.host);
+  else content.prepend(saved.host);
+  const libraryFeedback = status();
+
+  function showLibrary(scroll = false) {
+    const open = !host.hidden && location.hash === savedHash;
+    saved.host.hidden = !open;
+    if (open) {
+      tab.setAttribute("aria-current", "location");
+      if (scroll) saved.host.scrollIntoView({ block: "nearest" });
+    } else tab.removeAttribute("aria-current");
+  }
+
+  window.addEventListener("hashchange", () => showLibrary(true));
+  libraryEvents.addEventListener("saved", () => {
+    if (host.hidden) return;
+    filter.value = "All";
+    libraryLimit = 20;
+    refresh();
+  });
   let data;
   let request = 0;
   let syncing = false;
@@ -185,17 +261,20 @@ function mountProfile() {
     "Filter saved problems",
   );
   const libraryRows = group("");
-  const libraryTitle = el("summary");
+  const libraryTitle = saved.host.shadowRoot.querySelector("h2");
   filter.addEventListener("change", () => {
     libraryLimit = 20;
     drawLibrary();
   });
-  library.append(
-    libraryTitle,
-    group("controls", filter, button("Export CSV", downloadCSV, feedback)),
+  saved.body.append(
+    group("row",
+      group("controls", filter, button("Export CSV", downloadCSV, libraryFeedback)),
+      link("Back to profile", "#"),
+    ),
+    libraryFeedback,
     libraryRows,
   );
-  body.append(summary, feedback, attempts, library);
+  body.append(summary, feedback, attempts);
 
   function drawLibrary() {
     const { profile, saved } = data;
@@ -218,7 +297,7 @@ function mountProfile() {
             await refresh();
           } catch (error) {
             stage.value = problem.stage;
-            report(feedback, error.message, true);
+            report(libraryFeedback, error.message, true);
           } finally {
             stage.disabled = false;
           }
@@ -229,9 +308,9 @@ function mountProfile() {
         async () => {
           await send("remove", { id: idOf(problem) });
           await refresh();
-          report(feedback, "Problem removed.");
+          report(libraryFeedback, "Problem removed.");
         },
-        feedback,
+        libraryFeedback,
       );
       remove.setAttribute("aria-label", "Remove " + problem.name);
       return problemRow(problem, group("controls", stage, remove));
@@ -254,7 +333,7 @@ function mountProfile() {
             libraryLimit += 20;
             drawLibrary();
           },
-          feedback,
+          libraryFeedback,
           "more",
         ),
       );
@@ -308,7 +387,18 @@ function mountProfile() {
       const next = await send("profilePage");
       if (current !== request) return;
       host.hidden = !next;
-      if (!next) return;
+      if (!next) {
+        entry.remove();
+        saved.host.hidden = true;
+        data = null;
+        return;
+      }
+      const first = !data;
+      if (!entry.isConnected) {
+        if (contests) contests.after(entry);
+        else if (menu) menu.append(entry);
+        else saved.host.before(entry);
+      }
       data = next;
       const { profile } = data;
       const counts = stats(profile.solved);
@@ -334,6 +424,7 @@ function mountProfile() {
       );
       drawAttempts(profile.attempted);
       drawLibrary();
+      showLibrary(first);
     } catch (error) {
       if (current === request && data) report(feedback, error.message, true);
     }
@@ -388,7 +479,7 @@ async function mountProblemButtons(path) {
     const save = button(
       full ? "+ Save problem" : "+",
       async () => {
-        await send("savePage", { id, name });
+        await saveProblem(id, name);
         mark();
       },
       feedback,
