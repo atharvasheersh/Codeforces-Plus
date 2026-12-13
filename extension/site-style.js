@@ -48,6 +48,14 @@ small { font-size: inherit; }
 .track meter::-webkit-meter-optimum-value { background: #668bbd; }
 details { margin-top: 5px; }
 .more { margin-top: 5px; }
+.practice h2 { display: flex; align-items: center; gap: .3em; }
+.help-toggle, .close { background: white; color: #3b5998; font-weight: bold; cursor: pointer; padding: 0; }
+.help-toggle { margin: 0 .5em 0 auto; border: 1px solid currentColor; border-radius: 50%; width: 1.35em; height: 1.35em; font-size: .9em; }
+.close { border: none; font-size: 1.3em; width: 1.5em; }
+.help { background: white; color: inherit; border: 1px solid #b9b9b9; border-radius: 5px; padding: 1em; box-shadow: 0 3px 16px #0002; line-height: 1.45; }
+.help { width: min(34em, 94vw); max-height: 85vh; overflow: auto; }
+.help .row { flex-wrap: nowrap; color: #3b5998; font-size: 1.5rem; border-bottom: 1px solid #b9b9b9; padding-bottom: .4em; }
+.help h3 { font-size: 1em; margin: .85em 0 .2em; }
 .library { margin-top: 12px; }
 .result { background: #f3f6fb; padding: 5px 7px; }
 .countdown { font-weight: 700; color: #3b5998; }

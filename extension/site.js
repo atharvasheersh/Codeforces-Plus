@@ -29,10 +29,42 @@ function panel(id, title, layout) {
   return { host, body };
 }
 
+function addPracticeHelp(heading) {
+  const help = el("div", null, "help");
+  help.popover = "auto";
+  help.setAttribute("role", "dialog");
+  help.setAttribute("aria-label", "How are problems recommended?");
+  const toggle = el("button", "?", "help-toggle");
+  toggle.type = "button";
+  toggle.setAttribute("aria-label", "How are problems recommended?");
+  toggle.popoverTargetElement = help;
+  const close = el("button", "×", "close");
+  close.setAttribute("aria-label", "Close explanation");
+  close.popoverTargetElement = help;
+  close.popoverTargetAction = "hide";
+  help.append(
+    group("row", el("strong", "How are problems recommended?"), close),
+    el("h3", "Estimating your practice level"),
+    el("p", "Codeforces Plus looks at your last 20 unique solves or everything you solved in the past 30 days, whichever includes more problems. Each problem counts once, from your first accepted submission."),
+    el("p", "It takes the weighted median of the problem ratings. Newer solves count more. For example, your most recent solve carries twice the weight of a problem you solved 20 places earlier."),
+    el("h3", "Choosing a challenge"),
+    el("p", "Suggest a problem aims about 100 points above your practice level. If your weighted median is 1200, the target is 1300. The actual pick can be a nearby rating."),
+    el("h3", "Matching topics"),
+    el("p", "The extension groups up to 30 recent solves and 12 recent saves by shared tags. It compares tags using Jaccard similarity, the fraction of all distinct tags that both sets share. Problems close to your target with familiar topics score higher."),
+    el("h3", "Keeping picks fresh"),
+    el("p", "Both modes skip saved problems and synced solves. They avoid the last 60 suggestions when alternatives exist. A little randomness adds variety."),
+    el("h3", "Want an exact rating?"),
+    el("p", "Choose 800 to 2200 and click Find problem. You’ll get a random eligible problem at that exact rating, regardless of your practice level or preferred topics."),
+  );
+  heading.append(toggle);
+  heading.after(help);
+}
+
 function mountPractice() {
   const widget = panel("cfplus-practice", "Practice problem", "practice");
   if (!widget) return;
   const { host, body } = widget;
+  addPracticeHelp(host.shadowRoot.querySelector("h2"));
   const sidebar = document.querySelector("#sidebar");
 
   function place() {
