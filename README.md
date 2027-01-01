@@ -24,6 +24,14 @@ When updating an unpacked install, extract the new ZIP into the same extension f
 
 The bundled public catalog supports recommendations when the API is unavailable. It refreshes daily while Chrome is running. The connected handle is public and requires no credentials. Upgrading in the same browser profile preserves the connected handle, library, and reminders.
 
+## Quick Submit · v2.0
+
+Connect your handle and sign in to the same Codeforces account. Open **Quick Submit** in **Practice problem** or beside **Save** on a problemset problem. The extension preloads the practice form on visible signed-in problem pages or when you hover over or focus the button. A form is reused for up to one minute. Review the problem ID, language and handle before confirming. This uses the signed-in practice form, not a public submission API. Use the standard page for live contests, verification challenges or unsupported connections.
+
+One local draft per connected handle retains source, compiler and problem across tabs and restarts. A restored draft takes precedence over the current problem. Use **Discard draft** before changing tasks. You can keep editing in an open Codeforces tab offline. Wait for the saved indicator before closing Chrome. Reconnecting never sends code. Reopen Quick Submit when Codeforces is reachable again.
+
+Before sending, the extension locks the draft. A redirect, network error or browser interruption can leave the result uncertain. Reopen Quick Submit or use **Check status** to look for a recent practice submission for this problem. This checks the latest 20 public submissions within a time window and cannot verify the source. Check **My submissions** before choosing **Unlock draft**, available after 25 seconds. Even a missing match does not rule out a delayed submission. The extension never retries an upload automatically.
+
 ## Build and verify
 
 The extension has no runtime dependencies or compilation step. Python 3 packages the release. Node 22+ runs the tests.
@@ -33,11 +41,12 @@ npm ci
 npm test
 npx playwright-core install chromium
 npm run smoke
+npm run quick
 python scripts/package.py
 ```
 
-The smoke test launches a temporary Chromium profile and uses site and API fixtures. Set `CHROMIUM_PATH` to use an existing Chromium executable, `EXTENSION_DIR` to test an extracted ZIP, or `PREVIOUS_EXTENSION_DIR` to test upgrading an existing v1.0.1 installation. To regenerate the startup catalog, run `python scripts/snapshot.py`.
+The Quick Submit transport tests require OpenSSL and use local TLS servers. The smoke test launches a temporary Chromium profile and uses site and API fixtures. Set `CHROMIUM_PATH` to use an existing Chromium executable, `EXTENSION_DIR` to test an extracted ZIP, or `PREVIOUS_EXTENSION_DIR` to test upgrading an existing v1.0.1 installation. To regenerate the startup catalog, run `python scripts/snapshot.py`.
 
-The deployment archive is `dist/codeforces-plus-1.1.4.zip`. Upload the ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
+The deployment archive is `dist/codeforces-plus-2.0.0.zip`. Upload the ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
 
 Independent project. Codeforces supplies the public problem and contest data. [Codeforces API](https://codeforces.com/apiHelp)
