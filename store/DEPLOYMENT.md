@@ -2,9 +2,9 @@
 
 ## Upload
 
-1. Open the Chrome Web Store Developer Dashboard using the intended publisher account. Upload `dist/codeforces-plus-1.1.4.zip` under **New item** for a first submission or the existing item’s **Package** tab for an update. Run `python scripts/package.py` from the repository root to regenerate the ZIP.
+1. Open the Chrome Web Store Developer Dashboard using the intended publisher account. Upload `dist/codeforces-plus-2.0.0.zip` under **New item** for a first submission or the existing item’s **Package** tab for an update. Run `python scripts/package.py` from the repository root to regenerate the ZIP.
 2. Use the listing below and choose English as the language. The 128 × 128 icon is `extension/icons/128.png`. Upload `store/practice.png` as the 1280 × 800 screenshot and `store/promo.png` as the 440 × 280 promotional tile.
-3. In the privacy tab, describe the handle, submissions, and saved problems as described in the policy. Review the dashboard's current data-disclosure definitions and certify only the statements that apply. Use the public privacy policy URL below.
+3. In the privacy tab, describe the handle, submission history, locally stored source code and confirmed source uploads to Codeforces, and saved problems as described in the policy. Review the dashboard's current data-disclosure definitions and certify only the statements that apply. Use the public privacy policy URL below.
 4. Choose distribution and submit for Chrome Web Store review from the publisher account.
 
 [Developer Dashboard](https://chrome.google.com/webstore/devconsole) · [Google's publishing guide](https://developer.chrome.com/docs/webstore/publish) · [Privacy policy URL](https://github.com/atharvasheersh/Codeforces-Plus/blob/main/PRIVACY.md)
@@ -19,18 +19,20 @@ Connect your public handle in the toolbar popup, then use Practice problem direc
 
 Save problems with the + button, track their stage on your Codeforces profile, and export your library as a CSV. Explore your solved difficulty and tag distributions alongside Codeforces’ profile content. See upcoming contests in local time, set reminders, and check individual contest rating estimates on the Contests page.
 
+Quick Submit preloads the signed-in practice form, preserves a local draft offline and checks for possible submissions after an interruption. Sending code requires confirmation.
+
 The practice library stays in your Chrome profile. The bundled catalog supports offline picks. Codeforces Plus is an independent extension.
 
 ## Permission explanations
 
 | Access | Purpose |
 | --- | --- |
-| Storage | Save the local profile summary, library, recent picks, reminders and public data caches. |
+| Storage | Save the local profile summary, library, recent picks, source drafts, recovery timestamps, reminders and public data caches. |
 | Alarms | Refresh the problem catalog and schedule requested contest reminders. |
 | Notifications (optional) | Display a local contest reminder when the user enables one. |
-| codeforces.com host access | Read public API data and add save or progress buttons on supported Codeforces pages. |
+| codeforces.com host access | Read public API data, add practice tools, preload the authenticated practice form and submit code after user confirmation. |
 
-**Single purpose.** Help Codeforces users choose and track competitive-programming practice using public problem, profile and contest data.
+**Single purpose.** Help Codeforces users choose, submit and track competitive-programming practice on Codeforces.
 
 **Remote code.** All executable code ships in the archive. Remote API responses are data.
 

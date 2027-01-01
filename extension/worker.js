@@ -1,4 +1,5 @@
 import {
+  api,
   catalog,
   contests,
   forecast,
@@ -46,6 +47,8 @@ async function sync(handle) {
 }
 const stageNames = ["Queued", "Practicing", "Reviewed"];
 const siteActions = new Set([
+  "draft",
+  "receipt",
   "account",
   "suggest",
   "savePage",
@@ -59,6 +62,57 @@ const siteActions = new Set([
   "forecast",
   "remind",
 ]);
+// Serialize the version check with the write so two tabs cannot arm the same draft.
+async function draft(m) {
+  const { profile } = await db.get("profile");
+  if (!profile || profile.handle !== m.handle)
+    throw Error("Connect your handle in Codeforces Plus and reopen Quick Submit.");
+  const key = "practice:" + profile.handle.toLowerCase();
+  const current = (await db.get(key))[key] || { revision: null };
+  if (!m.action) return current;
+  if (m.revision !== current.revision)
+    throw Error("Draft changed in another tab. Copy your edits and reopen Quick Submit.");
+  if (current.started && m.action !== "unlock")
+    throw Error("Check your previous submission first.");
+  if (m.action === "clear") {
+    await db.remove(key);
+    return { revision: null };
+  }
+  let next;
+  if (m.action === "unlock") {
+    if (!current.started || Date.now() - current.started < 25000)
+      throw Error("Wait 25 seconds after starting the upload before unlocking.");
+    next = { ...current, started: null };
+  } else {
+    const { problem, language, source } = m;
+    if (typeof problem !== "string" || problem.length > 12 ||
+        typeof language !== "string" || language.length > 32 ||
+        typeof source !== "string" || source.length > 500000)
+      throw Error("Invalid draft or source exceeds 500,000 characters. Copy your edits.");
+    next = { problem, language, source };
+    if (m.action === "arm") {
+      if (!/^[1-9]\d{0,7}[A-Z]\d?$/.test(problem) || !source.trim() || !language)
+        throw Error("Incomplete submission.");
+      next.started = Date.now();
+    }
+  }
+  next.revision = crypto.randomUUID();
+  await db.set({ [key]: next });
+  return next;
+}
+
+async function receipt(handle) {
+  const { started, problem } = await draft({ handle });
+  if (!started) throw Error("Reopen Quick Submit to refresh the draft.");
+  const rows = await api("user.status", { handle, from: 1, count: 20 });
+  // The public API cannot identify source code. Report candidates only.
+  const row = rows.find(r => r.author?.participantType === "PRACTICE" &&
+    String(r.problem?.contestId) + r.problem?.index === problem &&
+    r.creationTimeSeconds * 1000 >= started - 5000 &&
+    r.creationTimeSeconds * 1000 <= started + 120000);
+  return row ? { id: row.id, contest: row.problem.contestId, verdict: row.verdict || "Pending" } : null;
+}
+
 async function route(m, sender) {
   const local = sender.url?.startsWith(chrome.runtime.getURL(""));
   const site = !local && sender.url ? new URL(sender.url) : null;
@@ -86,6 +140,10 @@ async function route(m, sender) {
       return { profile, ...(await db.get({ saved: [] })) };
   }
   switch (m.type) {
+    case "draft":
+      return serialize(() => draft(m));
+    case "receipt":
+      return receipt(m.handle);
     case "popupAccount":
     case "account": {
       const { profile } = await db.get("profile");

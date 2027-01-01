@@ -1,3 +1,4 @@
+import { quickButton } from "./quick-submit.js";
 import { idOf, problemUrl, ratings, stats } from "./core.js";
 import {
   button,
@@ -123,7 +124,7 @@ function mountPractice() {
     feedback,
   );
   body.append(
-    group("controls", suggest),
+    group("controls", suggest, quickButton()),
     group("controls", rating, find),
     result,
     feedback,
@@ -497,6 +498,8 @@ async function mountProblemButtons(path) {
       save.replaceWith(label);
     }
     root.append(save, feedback);
+    if (full && path.startsWith("/problemset/problem/"))
+      root.append(quickButton(id.replace("/", "")));
     anchor.after(host);
     if (saved.has(id)) mark();
   }

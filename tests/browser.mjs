@@ -84,6 +84,10 @@ async function fixture() {
               .split(";")
               .map((handle) => ({ handle, rating: 1500, rank: "specialist" })),
           "user.status": () => [
+            ...(globalThis.recovering ? [
+              { problem, id: 1, author: { participantType: "CONTESTANT" }, creationTimeSeconds: Date.now()/1000 },
+              { problem, id: 2, author: { participantType: "PRACTICE" }, creationTimeSeconds: Date.now()/1000, verdict: "OK" },
+            ] : []),
             { problem, verdict: "OK", creationTimeSeconds: start - 10000 },
             {
               problem: { ...problem, contestId: 5, name: "Test attempt" },
@@ -183,6 +187,16 @@ function documentFor(kind) {
 async function routeSite() {
   await context.route("https://codeforces.com/**", (route) => {
     const url = new URL(route.request().url());
+    if (route.request().method() !== "GET") {
+      errors.push("Unexpected network write");
+      return route.abort();
+    }
+    if (url.pathname === "/problemset/submit")
+      return route.fulfill({ contentType: "text/html", body: `
+        <div class="lang-chooser"><a href="/profile/sample">sample</a></div>
+        <form method="post"><input name="csrf_token" value="mock">
+        <input name="submittedProblemCode"><select name="programTypeId"><option value="7">C++</option></select>
+        <textarea name="source"></textarea><input type="submit"></form>` });
     if (url.pathname === "/fixture.css")
       return route.fulfill({ contentType: "text/css", body: layoutCSS });
     const kind = url.searchParams.has("noAttention")
@@ -243,7 +257,7 @@ try {
     if (!(await developerMode.evaluate((toggle) => toggle.checked)))
       await developerMode.click();
     await reload.click();
-    await item.getByText("1.1.4", { exact: true }).waitFor();
+    await item.getByText("2.0.0", { exact: true }).waitFor();
     await extensions.close();
   }
   const base = "chrome-extension://" + extensionId;
@@ -261,7 +275,7 @@ try {
   assert.equal(new URL(background.url()).hostname, extensionId);
   assert.equal(
     await background.evaluate(() => chrome.runtime.getManifest().version),
-    "1.1.4",
+    "2.0.0",
   );
   assert.ok(background.url().endsWith("/background.js"));
   await fixture();
@@ -296,6 +310,32 @@ try {
   await popup.getByText("Connected as sample").waitFor();
   await popup.getByRole("button", { name: "Resync" }).waitFor();
   console.log("PASS account-only popup, invalid handle and first-time setup");
+
+  const requestDraft = (fields) => popup.evaluate(m => chrome.runtime.sendMessage(m),
+    { type: "draft", handle: "sample", ...fields });
+  const sampleDraft = { problem: "4A", language: "7", source: "test source", revision: null };
+  assert.equal((await requestDraft({ handle: "other" })).ok, false);
+  const savedDraft = (await requestDraft({ ...sampleDraft, action: "save" })).value;
+  assert.equal(savedDraft.source, sampleDraft.source);
+  assert.equal((await requestDraft({ ...sampleDraft, action: "arm" })).ok, false);
+  const attempts = await Promise.all([1,2].map(() => requestDraft({ ...savedDraft, action: "arm" })));
+  assert.equal(attempts.filter(x => x.ok).length, 1);
+  const armed = (await requestDraft({})).value;
+  assert.ok(armed.started);
+  assert.equal((await requestDraft({ ...armed, action: "clear" })).ok, false);
+  assert.equal((await requestDraft({ ...armed, action: "unlock" })).ok, false);
+  await background.evaluate(() => { globalThis.recovering = true; });
+  assert.equal((await requestDraft({ type: "receipt" })).value.id, 2);
+  await background.evaluate(async () => {
+    globalThis.recovering = false;
+    const key = "practice:sample";
+    const item = (await chrome.storage.local.get(key))[key];
+    await chrome.storage.local.set({ [key]: { ...item, started: Date.now()-30000 } });
+  });
+  const unlocked = (await requestDraft({ ...armed, action: "unlock" })).value;
+  assert.equal(unlocked.source, sampleDraft.source);
+  assert.ok((await requestDraft({ ...unlocked, action: "clear" })).ok);
+  console.log("PASS draft isolation, concurrent submit lock, status recovery and manual unlock");
 
   const home = watch(await context.newPage());
   await home.goto(origin + "/");
@@ -506,6 +546,41 @@ try {
 
   const cfProblem = watch(await context.newPage());
   await cfProblem.goto(origin + "/problemset/problem/4/A");
+  const quick = cfProblem.getByRole("button", { name: "Quick Submit" });
+  const session = await context.newCDPSession(cfProblem);
+  async function editorNode(id) {
+    const { nodes } = await session.send("DOM.getFlattenedDocument", { depth: -1, pierce: true });
+    return nodes.find(node => node.attributes?.some((key,i,a) => key === "id" && a[i+1] === id));
+  }
+  await session.send("DOM.enable");
+  const ready = cfProblem.waitForResponse(origin + "/problemset/submit");
+  await quick.click();
+  await ready;
+  await cfProblem.locator("#cf-quick-practice").waitFor({state:"attached"});
+  await context.setOffline(true);
+  const source = await editorNode("code");
+  await session.send("DOM.focus", { nodeId: source.nodeId });
+  await cfProblem.keyboard.insertText("offline draft");
+  await cfProblem.keyboard.press("Escape");
+  await cfProblem.locator("#cf-quick-practice").waitFor({state:"detached"});
+  await context.setOffline(false);
+  const stored = await requestDraft({});
+  assert.equal(stored.value.source, "offline draft");
+  assert.equal(stored.value.problem, "4A");
+  assert.equal(stored.value.language, "7");
+  await cfProblem.reload();
+  const restored = cfProblem.waitForResponse(origin + "/problemset/submit");
+  await quick.click();
+  await restored;
+  await cfProblem.locator("#cf-quick-practice").waitFor({state:"attached"});
+  await session.send("DOM.focus", { nodeId: (await editorNode("code")).nodeId });
+  await cfProblem.keyboard.press("Control+End");
+  await cfProblem.keyboard.insertText(" restored");
+  assert.equal(await cfProblem.locator("#cf-quick-practice").evaluate(h => h.shadowRoot), null);
+  await cfProblem.keyboard.press("Escape");
+  await cfProblem.locator("#cf-quick-practice").waitFor({ state: "detached" });
+  assert.equal((await requestDraft({})).value.source, "offline draft restored");
+  console.log("PASS packaged Quick Submit offline editing, persistence and restoration on reload");
   await cfProblem
     .getByRole("button", { name: "Save Watermelon to Codeforces Plus" })
     .click();
