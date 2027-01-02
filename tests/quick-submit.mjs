@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
+import { chromiumPath } from "../scripts/chromium.js";
 
 const script = await readFile(new URL("../extension/quick-submit.js", import.meta.url), "utf8");
 const received = [], requests = [];
@@ -47,7 +48,7 @@ for (const listener of [server,legacy])
   await new Promise(resolve => listener.listen(0, "127.0.0.1", resolve));
 let browser;
 try {
-  browser = await chromium.launch({channel:"chromium", executablePath: process.env.CHROMIUM_PATH});
+  browser = await chromium.launch({channel:"chromium", executablePath: chromiumPath()});
   const page = await browser.newPage({ignoreHTTPSErrors:true});
   page.setDefaultTimeout(4000);
   for (scenario of ["blocked", "login", "mismatch", "external", "redirect", "busy", "drop", "http1"]) {

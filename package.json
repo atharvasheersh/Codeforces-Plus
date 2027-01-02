@@ -2,11 +2,17 @@
   "name": "codeforces-plus",
   "version": "2.0.0",
   "description": "Local-first Codeforces practice and contest companion",
+  "packageManager": "bun@1.5.0",
   "scripts": {
-    "test": "node --test tests/core.test.js",
-    "quick": "node tests/quick-submit.mjs",
-    "smoke": "node tests/browser.mjs",
-    "package": "python scripts/package.py"
+    "test": "bun test",
+    "browser:install": "PLAYWRIGHT_SKIP_BROWSER_GC=1 bunx --bun playwright-core install chromium",
+    "quick": "bun tests/quick-submit.mjs",
+    "smoke": "bun tests/browser.mjs",
+    "icons": "bun scripts/icons.mjs",
+    "snapshot": "bun scripts/snapshot.js",
+    "build": "bun scripts/package.js",
+    "package": "bun run build",
+    "check": "bun test && bun run build && bun run quick && bun run smoke"
   },
   "repository": {
     "type": "git",
@@ -18,6 +24,7 @@
   },
   "homepage": "https://github.com/atharvasheersh/Codeforces-Plus#readme",
   "devDependencies": {
+    "fflate": "0.8.4",
     "playwright-core": "^1.65.2"
   },
   "private": true

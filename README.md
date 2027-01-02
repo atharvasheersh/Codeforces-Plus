@@ -34,18 +34,24 @@ Before sending, the extension locks the draft. A redirect, network error or brow
 
 ## Build and verify
 
-The extension has no runtime dependencies or compilation step. Python 3 packages the release. Node 22+ runs the tests.
+Use Bun 1.5.0 for development. Chrome loads the extension directly without a compilation step. The Playwright tests need Chromium and the Quick Submit fixtures need OpenSSL on PATH.
 
 ```sh
-npm ci
-npm test
-npx playwright-core install chromium
-npm run smoke
-npm run quick
-python scripts/package.py
+bun install --frozen-lockfile
+bun run browser:install
+bun run check
 ```
 
-The Quick Submit transport tests require OpenSSL and use local TLS servers. The smoke test launches a temporary Chromium profile and uses site and API fixtures. Set `CHROMIUM_PATH` to use an existing Chromium executable, `EXTENSION_DIR` to test an extracted ZIP, or `PREVIOUS_EXTENSION_DIR` to test upgrading an existing v1.0.1 installation. To regenerate the startup catalog, run `python scripts/snapshot.py`.
+The browser scripts use `CHROMIUM_PATH` when set, then Playwright's Chromium, then Chrome or Chromium in common installation locations. You can skip the browser install with an existing browser. The install script keeps older Playwright browsers for other projects.
+
+`bun run check` runs these steps in order.
+
+- `bun test` runs the unit tests.
+- `bun run build` (also `bun run package`) creates the release ZIP and verifies every entry against the extension sources.
+- `bun run quick` exercises the submission flow against local TLS servers.
+- `bun run smoke` launches a temporary Chromium profile with site and API fixtures. Set `EXTENSION_DIR` to test an extracted ZIP or `PREVIOUS_EXTENSION_DIR` to test upgrading a v1.0.1 installation.
+
+Run `bun run icons` to regenerate the PNGs from the SVG or `bun run snapshot` to refresh the bundled problem catalog from Codeforces. These optional commands overwrite tracked assets. Regular builds use the checked-in files.
 
 The deployment archive is `dist/codeforces-plus-2.0.0.zip`. Upload the ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
 
