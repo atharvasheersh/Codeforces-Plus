@@ -53,6 +53,6 @@ The browser scripts use `CHROMIUM_PATH` when set, then Playwright's Chromium, th
 
 Run `bun run icons` to regenerate the PNGs from the SVG or `bun run snapshot` to refresh the bundled problem catalog from Codeforces. These optional commands overwrite tracked assets. Regular builds use the checked-in files.
 
-The deployment archive is `dist/codeforces-plus-2.0.0.zip`. Upload the ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
+The deployment archive is `dist/codeforces-plus-2.0.1.zip`. Upload the ZIP in the Chrome Web Store Developer Dashboard. The [submission guide](store/DEPLOYMENT.md) includes the listing, assets, and permission explanations. [Privacy policy](PRIVACY.md).
 
 Independent project. Codeforces supplies the public problem and contest data. [Codeforces API](https://codeforces.com/apiHelp)
