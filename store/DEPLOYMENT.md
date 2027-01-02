@@ -2,7 +2,7 @@
 
 ## Upload
 
-1. Open the Chrome Web Store Developer Dashboard using the intended publisher account. Upload `dist/codeforces-plus-2.0.0.zip` under **New item** for a first submission or the existing item’s **Package** tab for an update. Run `python scripts/package.py` from the repository root to regenerate the ZIP.
+1. Open the Chrome Web Store Developer Dashboard using the intended publisher account. Upload `dist/codeforces-plus-2.0.0.zip` under **New item** for a first submission or the existing item’s **Package** tab for an update. Run `bun install --frozen-lockfile` and `bun run build` from the repository root to regenerate the ZIP.
 2. Use the listing below and choose English as the language. The 128 × 128 icon is `extension/icons/128.png`. Upload `store/practice.png` as the 1280 × 800 screenshot and `store/promo.png` as the 440 × 280 promotional tile.
 3. In the privacy tab, describe the handle, submission history, locally stored source code and confirmed source uploads to Codeforces, and saved problems as described in the policy. Review the dashboard's current data-disclosure definitions and certify only the statements that apply. Use the public privacy policy URL below.
 4. Choose distribution and submit for Chrome Web Store review from the publisher account.
