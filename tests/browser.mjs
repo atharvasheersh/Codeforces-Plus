@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { chromiumPath } from "../scripts/chromium.js";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const release = process.env.EXTENSION_DIR || path.join(repo, "extension");
@@ -19,7 +20,7 @@ function launch() {
   return chromium.launchPersistentContext(path.join(temp, "profile"), {
     channel: "chromium",
     headless: true,
-    executablePath: process.env.CHROMIUM_PATH || undefined,
+    executablePath: chromiumPath(),
     viewport: { width: 1280, height: 800 },
     ignoreDefaultArgs: ["--disable-extensions"],
     args: ["--enable-unsafe-extension-debugging"],

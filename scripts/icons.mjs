@@ -1,12 +1,13 @@
-// Run with Node and the same Chromium installation used by the smoke tests.
+// Run with bun run icons using the same Chromium as the smoke tests.
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { chromiumPath } from "./chromium.js";
 
 const logo = await readFile(new URL("../store/logo.svg", import.meta.url), "utf8");
 const browser = await chromium.launch({
   channel: "chromium",
-  executablePath: process.env.CHROMIUM_PATH || undefined,
+  executablePath: chromiumPath(),
 });
 try {
   const page = await browser.newPage();
